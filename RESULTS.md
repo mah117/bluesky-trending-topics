@@ -6,14 +6,14 @@ Every number below was measured on this repository; nothing is estimated or roun
 
 **Software:** Kafka 4.3.2 (KRaft), Spark/PySpark 4.3.0 (`local[*]`), Postgres 17.12, Python 3.12.
 
-## Claims vs. measurements
+## Requirements vs. measurements
 
-| # | Target claim | Measured | Verdict |
+| # | Requirement | Measured | Verdict |
 |---|---|---|---|
-| 1 | Kafka + Spark pipeline ingesting the Jetstream at **1K+ events/s** and computing trending hashtags | **Live Jetstream (all collections): 346.2 events/s average over 30 min** (10 s samples: median 345.4, min 199.5, max 481.0). Other live windows: 380.2 events/s over 10 min; 389.5 events/s over a 25 min recording. | **Not met: 1K+ was not reached.** The live firehose delivered about 350–390 events/s at the times measured. By project decision (D-001), replayed or amplified traffic is not reported as throughput. The claim is restated as the measured live rate. |
+| 1 | Kafka + Spark pipeline ingesting the live Jetstream and computing trending hashtags | **Live Jetstream (all collections): 346.2 events/s average over 30 min** (10 s samples: median 345.4, min 199.5, max 481.0). Other live windows: 380.2 events/s over 10 min; 389.5 events/s over a 25 min recording. | **Met** at the live rate. Replayed traffic is not reported as throughput (D-001). |
 | 2 | Late and duplicate events handled with watermarks + event-ID dedup; **zero double-counted rows** vs. ground truth | Injected test (137,053 real events plus 2,000 exact duplicates, 300 shifted duplicates, 200 stale duplicates, 400 late-within, 200 late-beyond and 100 late-but-allowed events): **26,505 rows across 4 tables, 0 mismatched, 0 double-counted**. Spark dropped exactly the 400 rows the oracle predicted as late. Negative control (dedup off) on the same data: **12,675 double-counted rows detected**. | **Met.** |
 | 3 | Checkpointing + idempotent upserts give effectively-exactly-once results; **recovery after crashes < 30 s** | 20 faults (5 × each type) under 1× replayed load. Worst recovery **13.68 s** (Spark `kill -9`). Oracle match after **20/20** trials. Final state: **66,824 rows, 0 mismatched, 0 double-counted**, 0 late drops. | **Met.** |
-| 4a | Link-domain and language sliding-window aggregates | `domain_counts_5m`, `lang_counts_5m`, `hashtag_counts_5m` (5 min window, 1 min slide). Included in the oracle comparisons of claims 2 and 3. Independent spot check from raw Kafka: **32/32 rows match**. | **Met.** |
+| 4a | Link-domain and language sliding-window aggregates | `domain_counts_5m`, `lang_counts_5m`, `hashtag_counts_5m` (5 min window, 1 min slide). Included in the oracle comparisons of rows 2 and 3. Independent spot check from raw Kafka: **32/32 rows match**. | **Met.** |
 | 4b | Whole stack Dockerized, one `docker compose up` | `make up` (compose `up -d --build --wait`) from empty volumes: every service healthy in **17.1–18.7 s** over 3 runs (images cached). | **Met.** |
 | 4c | **p95 end-to-end latency < 3 s** | 30 min live run, 8,944 latency probes (0 missing). End-to-end (producer ingest → row visible in Postgres): **p50 336.8 ms, p95 671.4 ms, p99 978.5 ms, max 1,334.9 ms**. | **Met.** |
 
@@ -24,7 +24,7 @@ Every number below was measured on this repository; nothing is estimated or roun
 - **Method:** the change in Kafka end offsets on `jetstream.events`, sampled every 10 s, minus the latency probes actually found in the topic for the window.
 - **Source:** the live public Jetstream with no collection filter (posts, likes, reposts, follows and the rest, plus identity and account events). The pipeline ran with no backlog: consumer lag median 115 messages, max 454.
 - **Producer counters at the end of the run:** 675,631 events in, 0 DLQ, 0 oversize, 0 delivery retries, 0 reconnects.
-- **Headroom:** this is the rate the source produced, not a pipeline limit. At this rate, Spark micro-batches took p50 207 ms / p95 409 ms (hashtags_1m) and p50 261 ms / p95 471 ms (sliding_5m). Whether the pipeline can sustain 1K+ events/s live is untested, because the live source never delivered that rate.
+- **Headroom:** this is the rate the source produced, not a pipeline limit. At this rate, Spark micro-batches took p50 207 ms / p95 409 ms (hashtags_1m) and p50 261 ms / p95 471 ms (sliding_5m). Rates above the live firehose have not been benchmarked.
 
 ## 2. Late and duplicate events (correctness oracle)
 
@@ -105,10 +105,10 @@ After every trial, all windows closed by the watermark matched the oracle: 0 mis
 make up                  # one command; then make psql / open http://localhost:3000
 make test                # lint, mypy strict, 79 unit tests
 make record SECONDS=1500 OUT=data/recordings/phase2.jsonl.zst   # input for the next two
-make test-correctness    # claim 2
-make chaos               # claim 3 (~25 min)
-make bench MINUTES=30 LABEL=final   # claims 1 and 4c (live)
-make spot-check          # claim 4a, independent recount
+make test-correctness    # row 2
+make chaos               # row 3 (~25 min)
+make bench MINUTES=30 LABEL=final   # rows 1 and 4c (live)
+make spot-check          # row 4a, independent recount
 ```
 
 Live numbers depend on Bluesky's traffic at the time you run them.

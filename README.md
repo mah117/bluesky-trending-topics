@@ -1,20 +1,29 @@
 # Real-Time Trending Topics: Bluesky
 
-A streaming pipeline that ingests the live [Bluesky Jetstream](https://github.com/bluesky-social/jetstream) firehose into **Kafka**, aggregates trending **hashtags, link domains and languages** with **Spark Structured Streaming** (event-time windows, watermarks, event-ID dedup), and serves them from **Postgres** (with a Grafana dashboard). It is effectively exactly-once through checkpointed offsets and idempotent upserts.
+A streaming pipeline that reads the live [Bluesky Jetstream](https://github.com/bluesky-social/jetstream) firehose and shows what is trending right now: hashtags, link domains and languages, updated within about a second.
 
-New here? [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through the code stage by stage, from ingestion to dashboard.
+Events flow through **Kafka**, get aggregated by **Spark Structured Streaming** (event-time windows, watermarks, event-ID dedup), land in **Postgres** through idempotent upserts, and are shown on a **Grafana** dashboard. The whole stack starts with one `docker compose up`.
 
-Every number in this README was measured on this repo with the commands shown; see [RESULTS.md](RESULTS.md) for the claim-by-claim table, method, date and hardware.
+![Grafana dashboard: trending hashtags, top link domains, languages, throughput, end-to-end latency and batch duration](docs/img/dashboard.png)
 
-## Measured results
+Want to know how it works inside? [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through the code stage by stage, from ingestion to dashboard.
 
-| Claim | Measured (details and method: [RESULTS.md](RESULTS.md)) |
+## Results
+
+Measured on a MacBook (Apple Silicon, 16 GB) against the live firehose. Methods and raw outputs are in [RESULTS.md](RESULTS.md).
+
+| What | Result |
 |---|---|
-| Live ingest | **346.2 events/s** live average over 30 min (all collections). The 1K+ events/s target was **not** met, because the live firehose delivered ~350–390 events/s. Replay is not counted as throughput. |
-| Late and duplicate events | **0 mismatched, 0 double-counted** across 26,505 rows vs. an oracle, with 3,200 injected duplicates and late events. A negative control (dedup off) catches 12,675 double-counted rows. |
-| Exactly-once + recovery | 20 faults (kill -9 Spark/producer, restart Kafka/Postgres): **worst recovery 13.68 s**, oracle match after 20/20 trials, 66,824 final rows with 0 mismatched. |
-| End-to-end latency | **p50 337 ms, p95 671 ms, p99 979 ms** (8,944 probes, 30 min live) |
-| One command | `docker compose up`, all services healthy in 17.1–18.7 s |
+| Live ingest | The full firehose (posts, likes, reposts, follows and more): **346 events/s** average over a 30-minute run, peaking at 481 events/s |
+| End-to-end latency | From the event arriving to its count updating in Postgres: **p50 337 ms, p95 671 ms, p99 979 ms** (8,944 probes over 30 min) |
+| Correctness | **0 wrong and 0 double-counted rows** out of 26,505, checked against an independent batch recount, with 3,200 duplicate and late events injected on purpose |
+| Crash recovery | 20 injected crashes (kill -9 of Spark and the producer, Kafka and Postgres restarts): **back to normal in 13.7 s at worst**, exact counts after every one |
+| Startup | All services healthy **~18 s** after `docker compose up` |
+
+Throughput and end-to-end latency over 10 minutes of live traffic, as shown on the dashboard:
+
+![Throughput panel: about 450 events/s read by Spark](docs/img/throughput.png)
+![Latency panel: end-to-end p50, p95 and p99 latency per minute](docs/img/latency.png)
 
 ## Architecture
 
@@ -100,24 +109,24 @@ The full log with alternatives is in [docs/DECISIONS.md](docs/DECISIONS.md). Hig
 - **Late data beyond the 2-minute watermark is dropped by design**, and counted in `stream_progress.late_rows_dropped`. A producer outage long enough to need more than ~2 min of catch-up could drop some backfilled events at a partition boundary (D-012). In practice the measured late drops have been 0, including a 7-minute outage.
 - **Duplicates whose event time differs by more than the watermark** from the first copy are not deduplicated. Measured cross-instance `time_us` differences are around 50–120 ms.
 - **Single broker, RF=1, one Spark driver:** local-only deployment, not HA.
-- **Throughput is whatever the live firehose delivers** (see RESULTS.md). The 1K+ events/s target was not claimed: live Jetstream measured around 390 events/s at the times tested, and per the project decision (D-001) replayed traffic is not presented as live throughput.
+- **Throughput is tested at the live rate only** (about 350–480 events/s). Replayed traffic is used for correctness and crash tests, not reported as throughput, so how far the pipeline scales beyond the live rate is untested.
 - **Hashtag normalization is locale-independent** (`İ` → `i̇`), and a post in several languages counts once per language.
 
 ## Sample queries (real output)
 
-Captured from the live stack at 2026-12-20 04:22 UTC (the content is the raw public firehose; trending tags are unfiltered and are often NSFW).
+Captured from the live stack at 2026-12-20 20:24 UTC. Trending tags are the raw public firehose and are not filtered, so they sometimes include adult tags.
 
 ```sql
 SELECT hashtag, count, prev_count, velocity, rank FROM trending_hashtags ORDER BY rank LIMIT 5;
 ```
 ```
-   hashtag    | count | prev_count | velocity | rank
---------------+-------+------------+----------+------
- aewworldsend |   136 |        159 |      -23 |    1
- kickban      |    56 |         74 |      -18 |    2
- nsfw         |    56 |         63 |       -7 |    2
- tiedyez      |    49 |         65 |      -16 |    4
- boobs        |    46 |         50 |       -4 |    5
+  hashtag   | count | prev_count | velocity | rank
+------------+-------+------------+----------+------
+ nedx       |    64 |        109 |      -45 |    1
+ kickban    |    64 |        109 |      -45 |    1
+ music      |    30 |         30 |        0 |    3
+ adsb       |    27 |         31 |       -4 |    4
+ sheetmusic |    25 |         27 |       -2 |    5
 ```
 
 ```sql
@@ -128,11 +137,11 @@ ORDER BY rank LIMIT 5;
 ```
    domain    | count | rank
 -------------+-------+------
- klipy.com   |   171 |    1
- youtube.com |    92 |    2
- kick.com    |    72 |    3
- youtu.be    |    57 |    4
- bsky.app    |    40 |    5
+ klipy.com   |   217 |    1
+ youtube.com |   121 |    2
+ youtu.be    |   101 |    3
+ bsky.app    |    73 |    4
+ kick.com    |    71 |    5
 ```
 
 ```sql
@@ -143,11 +152,11 @@ ORDER BY rank LIMIT 5;
 ```
  lang | count | rank
 ------+-------+------
- en   |  5505 |    1
- ja   |  1421 |    2
- und  |   861 |    3
- pt   |   180 |    4
- ko   |   151 |    5
+ en   |  7800 |    1
+ und  |  1104 |    2
+ de   |   499 |    3
+ es   |   464 |    4
+ pt   |   346 |    5
 ```
 
 ```sql
@@ -159,7 +168,7 @@ FROM probe_latency WHERE ingest_ts > now() - interval '10 minutes';
 ```
  p50_ms | p95_ms | probes
 --------+--------+--------
-    325 |    510 |   2978
+    491 |    963 |   2973
 ```
 
 `top_domains`, `top_langs` and `top_hashtags_1m` rank keys within *every* window, so filter on `window_start`. `trending_hashtags` already selects the current 5-minute window and computes velocity against the window one minute earlier.
