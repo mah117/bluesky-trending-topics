@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: Trends
+    uid: trends-pg
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: $PG_USER
+    isDefault: true
+    jsonData:
+      database: $PG_DB
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+    secureJsonData:
+      password: $PG_PASSWORD
