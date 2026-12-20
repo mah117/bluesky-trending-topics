@@ -1,0 +1,37 @@
+hashtag_counts_1m  window [01:43, +1m) UTC  posts=2088
+    aewworldsend                 postgres=23    raw=23    OK
+    celebrities                  postgres=9     raw=9     OK
+    lifestyle                    postgres=9     raw=9     OK
+    trending                     postgres=8     raw=8     OK
+    kickban                      postgres=6     raw=6     OK
+    nsfw                         postgres=6     raw=6     OK
+    aew                          postgres=5     raw=5     OK
+    kicktimeout                  postgres=5     raw=5     OK
+hashtag_counts_5m  window [01:43, +5m) UTC  posts=10856
+    aewworldsend                 postgres=127   raw=127   OK
+    aew                          postgres=34    raw=34    OK
+    kickban                      postgres=31    raw=31    OK
+    celebrities                  postgres=28    raw=28    OK
+    lifestyle                    postgres=28    raw=28    OK
+    kaneljoseph                  postgres=24    raw=24    OK
+    kicktimeout                  postgres=23    raw=23    OK
+    art                          postgres=19    raw=19    OK
+domain_counts_5m  window [01:43, +5m) UTC  posts=10856
+    klipy.com                    postgres=261   raw=261   OK
+    youtube.com                  postgres=127   raw=127   OK
+    youtu.be                     postgres=100   raw=100   OK
+    blogspot.com                 postgres=67    raw=67    OK
+    kick.com                     postgres=55    raw=55    OK
+    bsky.app                     postgres=51    raw=51    OK
+    iastate.edu                  postgres=43    raw=43    OK
+    clickbank.net                postgres=30    raw=30    OK
+lang_counts_5m  window [01:43, +5m) UTC  posts=10856
+    en                           postgres=7781  raw=7781  OK
+    ja                           postgres=1349  raw=1349  OK
+    und                          postgres=883   raw=883   OK
+    pt                           postgres=309   raw=309   OK
+    es                           postgres=153   raw=153   OK
+    ko                           postgres=122   raw=122   OK
+    fr                           postgres=74    raw=74    OK
+    de                           postgres=58    raw=58    OK
+mismatches: 0

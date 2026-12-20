@@ -1,4 +1,4 @@
-.PHONY: help up down clean ps logs psql test lint typecheck record fault-ingest
+.PHONY: help up down clean ps logs psql test lint typecheck record fault-ingest lateness spot-check
 
 COMPOSE ?= docker compose
 PSQL = $(COMPOSE) exec -T postgres psql -U trends -d trends
@@ -39,3 +39,9 @@ record:  ## Record live Jetstream traffic: make record SECONDS=600 OUT=data/reco
 
 fault-ingest:  ## Phase 2 test: producer kill -9 / partition / restart vs. independent recorder
 	uv run python scripts/ingest_fault_test.py --report docs/results/phase2_ingest_faults.json
+
+lateness:  ## Measure event-time lateness distribution (watermark choice, D-012)
+	uv run python scripts/lateness_analysis.py --kafka --out docs/results/phase3_lateness.json
+
+spot-check:  ## Recount top-N of one closed window per table from raw Kafka events
+	uv run python scripts/spot_check.py --minutes-ago 8 --top 8

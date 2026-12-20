@@ -42,4 +42,60 @@ The ID is the Kafka key, which gives a stable partition, so all copies of an eve
 ## D-006 Kafka topic layout
 `jetstream.events`: 6 partitions, keyed by event_id. At ~400 eps one partition would suffice. 6 lets the `local[*]` driver read in parallel (10 cores) without many tiny tasks. Retention is 24 h or 1 GiB/partition (whichever first), so the job can replay a long outage; that is ≈ 6 GiB disk worst case (about 0.23 MB/s raw before lz4). `message.timestamp.type=LogAppendTime` gives a broker-side timestamp for latency decomposition. `jetstream.dlq`: 1 partition, 7 days. Single broker, RF=1: local-only deployment (D-002); this is not HA and is documented as a limit.
 
-*(More entries are added per phase.)*
+## D-007 Hashtag normalization
+Sources: `app.bsky.richtext.facet#tag` features plus the record's `tags` array (out-of-text tags), deduplicated per post, so a post counts at most once per tag.
+Rules, in order:
+1. NFKC (full-width `＃ＴＡＧ` → `#tag`; decomposed accents compose).
+2. Remove invisibles U+200B/U+2060/U+FEFF/U+00AD. ZWJ and ZWNJ are **kept** (emoji sequences, Persian).
+3. Strip leading `#`, then trailing punctuation (Unicode Po/Pe/Pf/Pi; `_` is Pc and kept).
+4. `casefold()` (ß → ss), then NFKC again.
+5. Reject empty values, values with whitespace, and values over 640 UTF-8 bytes (lexicon max).
+
+Known limitation: casefold is locale-independent, so Turkish `İ` → `i̇` (with combining dot), distinct from `i`. Tested, documented, accepted. Alternative considered: `lower()`, rejected because it misses ß/ς folding.
+
+## D-008 Link-domain normalization
+Sources: facet `#link` URIs plus `app.bsky.embed.external` (also nested in `recordWithMedia`), deduplicated per post.
+Rules:
+- http(s) only; take the hostname (drops userinfo and port, lowercase); map ideographic dots to `.`; NFKC; strip trailing dot.
+- IP literals are kept as-is.
+- `xn--` labels are IDNA-decoded to Unicode (`xn--mnchen-3ya.de` ≡ `münchen.de`); undecodable punycode is rejected.
+- Reduce to the registrable domain (eTLD+1) with tldextract's **bundled** PSL snapshot (no network at runtime), using **ICANN suffixes only**: `foo.bsky.social` → `bsky.social`, `user.github.io` → `github.io`. Private suffixes would split every handle domain, which is not what "trending domains" means.
+- Hosts without a public suffix (`localhost`) are rejected.
+
+Alternative considered: raw host. Rejected because `www.`/`m.`/regional subdomains would split counts.
+
+## D-009 Language normalization
+`langs` (≤ 3 per post): primary BCP-47 subtag, lowercase, `_`→`-` (so `en-US`, `en_GB` → `en`), valid only if 2–3 letters; deduplicated per post. Missing, empty or all-invalid → `und`. Multiple languages: the post counts once under **each** listed language, so language counts sum to more than the post count by design.
+
+## D-010 Latency measurement with probes
+Each real event's latency can't be attributed in update mode: an emitted row carries a running count, not the events that changed it. So the producer injects a probe every 200 ms with a unique hashtag. Each probe creates its own row in `hashtag_counts_1m`, and `first_written_at` (set once, on INSERT, `clock_timestamp()` inside the batch transaction) − the probe's `ingest_ts` is exactly that event's end-to-end latency. Probes go through the same Kafka topic, parse, dedup, UDF and sink as real posts. They are excluded from the domain/lang/sliding aggregates and from every view. Caveat: `clock_timestamp()` is read before COMMIT; the commit adds the batch's remaining statements (logged as `write_ms`, typically 2–5 ms).
+
+## D-011 Effectively-exactly-once: what is and is not guaranteed
+Mechanism:
+1. Kafka is a replayable source.
+2. Spark writes the offset range of batch N to its checkpoint **before** running it, and the state store version and commit log after.
+3. The sink is an idempotent overwrite: `INSERT … ON CONFLICT (window_start, window_end, key) DO UPDATE SET count = EXCLUDED.count`.
+
+In **update** output mode each emitted row holds the *full* running count for its window, so re-running batch N after a crash (same offsets, same restored state) re-writes identical values. Nothing is added twice. Duplicate *events* (Jetstream rewind, producer retries) are removed by `dropDuplicatesWithinWatermark(event_id)`.
+
+Precisely: **for each (window, key), the final Postgres count equals the number of distinct event_ids, among events not dropped as late, whose event time falls in the window.** It is not a transactional exactly-once sink: between a crash and the batch re-run, a row may show the value from the last committed batch (never a larger, double-counted one). Each batch's rows are written in one Postgres transaction, so a batch is never half-visible.
+
+Alternatives considered:
+- Append mode: final-only rows, but output delayed by window + watermark (minutes), which breaks the latency target.
+- Batch-id bookkeeping table with additive upserts (`count = count + EXCLUDED.count`): also exactly-once, but more machinery for no gain with full-count rows.
+
+## D-012 Watermark delay: 2 minutes (from measured lateness)
+`scripts/lateness_analysis.py` (results in `docs/results/phase3_lateness.json`):
+- **Jetstream delivery order:** 75,466 events, **0** out of order (time_us is server-assigned and monotonic per instance).
+- **Kafka arrival order** (546,453 first copies, including all Phase 2 fault tests): p50 0.01 s, p99 18.1 s, p99.9 24.9 s, **max 31.5 s**; 13 first copies > 30 s, 0 > 60 s.
+
+Root cause of the tail: after an outage the producer replays the backlog (outage + 5 s rewind) in ~1 s, and since events are spread over 6 partitions, one partition's batch can be appended carrying events ~30 s newer than another partition's batch appended in the same millisecond. If a Spark micro-batch boundary falls between the two appends, the watermark jumps and genuinely new events would be dropped. The old 30 s delay was below the measured max. Spark's own counter showed 0 late-dropped rows over 631K rows, but that was luck, not design.
+
+Choice: **2 minutes**, ~4× the observed worst case. Cost: in update mode the delay does not delay output, it only extends state retention (dedup ids for 2 min ≈ 50K rows at 400 eps; windows evicted 2 min after they close). Documented limit: a producer outage longer than ~2 min could still lose backfilled events at a partition boundary; any such drop is counted in `stream_progress.late_rows_dropped`, never silent.
+
+## D-013 Window sizes
+- **Tumbling 1 min (hashtags):** the finest granularity at which tags are still statistically meaningful at ~35 posts/s; it also carries the latency probes.
+- **Sliding 5 min / 1 min slide (hashtags, domains, languages):** 5 min smooths per-minute noise (a typical top tag has ~5–25 posts/min); a 1 min slide refreshes "trending" every minute and allows minute-over-minute velocity. Each event lands in 5 windows: 5× state, trivial at this rate.
+
+## D-014 Two streaming queries in one driver
+`hashtags_1m` and `sliding_5m` each read Kafka and dedup independently (two checkpoints). Spark cannot run two windowed aggregations with different window specs in one query. Two queries in one JVM share the restart (one container, one recovery) and double only the Kafka read, which is negligible at ~0.25 MB/s.
