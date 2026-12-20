@@ -8,12 +8,14 @@ writing the same batch twice (replay after a crash) produces identical rows: not
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
 import psycopg
+from psycopg.pq import TransactionStatus
 
 from ingest.logutil import get_logger, log_event
 
@@ -39,20 +41,38 @@ def upsert_sql(table: str) -> str:
 
 
 class PostgresSink:
-    """One long-lived connection, reopened on failure; retries a batch until a deadline."""
+    """One long-lived connection, reopened on failure; retries a batch until a deadline.
+
+    Use ONE instance per streaming query. Spark runs the foreachBatch functions of different
+    queries concurrently in separate threads; on a shared connection psycopg turns the second
+    `transaction()` into a SAVEPOINT nested in the first, so a batch can "commit" (and Spark
+    commit its offsets) while its rows are later rolled back with the outer transaction: lost
+    updates. Found by the chaos test (docs/DECISIONS.md D-019). The lock and the idle check
+    make any such misuse fail loudly instead.
+    """
 
     def __init__(self, dsn: str, retry_seconds: float) -> None:
         self.dsn = dsn
         self.retry_seconds = retry_seconds
         self._conn: psycopg.Connection[Any] | None = None
+        self._lock = threading.Lock()
 
     def _connection(self) -> psycopg.Connection[Any]:
         if self._conn is None or self._conn.closed:
             self._conn = psycopg.connect(self.dsn, connect_timeout=5)
+        if self._conn.info.transaction_status != TransactionStatus.IDLE:
+            raise RuntimeError(
+                f"sink connection not idle ({self._conn.info.transaction_status.name}); "
+                "refusing to nest a batch inside another transaction"
+            )
         return self._conn
 
     def write(self, batch: Sequence[tuple[str, Iterable[Row]]], batch_id: int, query: str) -> None:
         """Write all (table, rows) of one micro-batch atomically; retry transient errors."""
+        with self._lock:
+            self._write(batch, batch_id, query)
+
+    def _write(self, batch: Sequence[tuple[str, Iterable[Row]]], batch_id: int, query: str) -> None:
         materialized = [(t, list(rows)) for t, rows in batch]
         n = sum(len(r) for _, r in materialized)
         deadline = time.monotonic() + self.retry_seconds

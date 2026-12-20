@@ -161,7 +161,11 @@ def _rows(df: DataFrame) -> list[tuple[Any, ...]]:
     ]
 
 
-def start(spark: SparkSession, cfg: JobConfig, sink: PostgresSink) -> None:
+def start(spark: SparkSession, cfg: JobConfig) -> None:
+    # One sink (= one Postgres connection) per query: their foreachBatch calls run
+    # concurrently, see PostgresSink.
+    sink_1m = PostgresSink(cfg.pg_dsn, cfg.sink_retry_seconds)
+    sink_5m = PostgresSink(cfg.pg_dsn, cfg.sink_retry_seconds)
     p = posts(read_events(spark, cfg))
 
     tags_1m = _count(
@@ -171,7 +175,7 @@ def start(spark: SparkSession, cfg: JobConfig, sink: PostgresSink) -> None:
     )
 
     def write_1m(df: DataFrame, batch_id: int) -> None:
-        sink.write([("hashtag_counts_1m", _rows(df))], batch_id, "hashtags_1m")
+        sink_1m.write([("hashtag_counts_1m", _rows(df))], batch_id, "hashtags_1m")
 
     real = p.where(~F.col("did").startswith(PROBE_DID_PREFIX))
     dims = real.select(
@@ -196,7 +200,7 @@ def start(spark: SparkSession, cfg: JobConfig, sink: PostgresSink) -> None:
     def write_5m(df: DataFrame, batch_id: int) -> None:
         df = df.persist()
         try:
-            sink.write(
+            sink_5m.write(
                 [
                     ("hashtag_counts_5m", _rows(df.where(F.col("dim") == "hashtag"))),
                     ("domain_counts_5m", _rows(df.where(F.col("dim") == "domain"))),
@@ -228,8 +232,7 @@ def main() -> None:
     spark = build_session(cfg)
     spark.sparkContext.setLogLevel("WARN")
     spark.streams.addListener(ProgressRecorder(cfg.pg_dsn))
-    sink = PostgresSink(cfg.pg_dsn, cfg.sink_retry_seconds)
-    start(spark, cfg, sink)
+    start(spark, cfg)
     log_event(
         log,
         "started",
