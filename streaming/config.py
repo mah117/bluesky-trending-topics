@@ -24,7 +24,7 @@ class JobConfig:
     max_offsets_per_trigger: int = field(
         default_factory=lambda: int(_env("MAX_OFFSETS_PER_TRIGGER", "200000"))
     )
-    shuffle_partitions: int = field(default_factory=lambda: int(_env("SHUFFLE_PARTITIONS", "4")))
+    shuffle_partitions: int = field(default_factory=lambda: int(_env("SHUFFLE_PARTITIONS", "2")))
     starting_offsets: str = field(default_factory=lambda: _env("STARTING_OFFSETS", "earliest"))
     driver_memory: str = field(default_factory=lambda: _env("SPARK_DRIVER_MEMORY", "2g"))
     # Only the correctness test's negative control sets this to false, proving the oracle

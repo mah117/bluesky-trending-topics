@@ -141,3 +141,16 @@ macOS suspends the VM in DarkWake while host-side test drivers keep running. Fix
 - `_connection()` refuses to start a batch unless the connection is IDLE (outside any transaction), so a misuse fails loudly instead of nesting silently.
 
 All earlier results (Phase 5 correctness, live runs) used the same code. Phase 5 passed because its paced replay never overlapped a Postgres failure with concurrent batches, and the bug needs a connection failure during an overlap to lose data. Correctness was re-verified after the fix (Phase 6 rerun; Phase 5 rerun before release).
+
+## D-020 Tuning: 2 shuffle partitions, trigger stays at 0 s
+Each configuration was benchmarked for 10 minutes on live Jetstream with `make bench` (clean stack, 2 min warm-up). Raw data is in `docs/results/bench/`.
+
+| Run | Trigger | Shuffle | eps | p50 ms | p95 ms | p99 ms | Spark CPU mean | Lag median / max |
+|---|---|---|---|---|---|---|---|---|
+| 01 baseline | 0 s | 4 | 380.2 | 491.0 | 861.2 | 1039.5 | 254.6% | 188.5 / 914 |
+| 02 | 0 s | 2 | 365.2 | 462.5 | 863.7 | 1092.5 | 175.1% | 157.5 / 421 |
+| 03 | 1 s | 2 | 352.4 | 805.3 | 1312.7 | 1499.7 | 65.5% | 329.5 / 1042 |
+
+- **2 shuffle partitions** give the same latency (p95 within 3 ms) with 31% less CPU. At about 380 eps, each micro-batch's aggregation is tiny, so the per-task overhead of 4 partitions was pure cost. Adopted as the default.
+- **A 1 s trigger** cuts CPU by a further 63%, but raises p50 by 343 ms and p95 by 449 ms: each event now waits for the next trigger boundary as well as the batch. It still meets p95 < 3 s. The default stays at 0 s (latency first, and 175% CPU fits in the 10-core VM). `TRIGGER_INTERVAL=1 second` is documented as the low-CPU setting.
+- Event rates differ across runs because the runs are sequential on live traffic: the firehose itself varied. The rate is an input here, not a result of tuning.
