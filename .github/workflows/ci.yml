@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint-unit:
+    name: lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-extras --frozen
+      - run: make test
+
+  correctness:
+    name: correctness vs. oracle (docker compose)
+    needs: lint-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-extras --frozen
+      # Recordings are never committed (public user content); record a fresh live slice.
+      - name: Record 5 minutes of live Jetstream
+        run: uv run python -m ingest.recorder --seconds 300 --out data/recordings/ci.jsonl.zst
+      - name: Oracle test (injected duplicates + late events)
+        run: >-
+          uv run python -m tests.correctness.run --recording data/recordings/ci.jsonl.zst
+          --minutes 4.5 --report correctness.json
+      - name: Negative control (dedup off must be detected)
+        run: >-
+          uv run python -m tests.correctness.run --recording data/recordings/ci.jsonl.zst
+          --minutes 4.5 --negative-control --report negative_control.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: correctness-reports
+          path: "*.json"
