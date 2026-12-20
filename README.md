@@ -52,9 +52,11 @@ Requirements: Docker with Compose v2 (tested with OrbStack on Apple Silicon) and
 
 ```bash
 docker compose up -d        # or: make up  (builds, waits until every service is healthy)
-open http://localhost:3000  # Grafana dashboard "Bluesky trending topics" (anonymous viewer)
+open http://localhost:3000  # opens the "Bluesky trending topics" dashboard (anonymous viewer)
 make psql                   # then: SELECT * FROM trending_hashtags LIMIT 10;
 ```
+
+On a laptop, sleep pauses the Docker VM. When the machine wakes, Spark notices the missed heartbeats, exits and is restarted automatically, and the producer backfills the gap from its saved Jetstream cursor. This was observed after about 64 minutes of sleep, with 0 late rows dropped.
 
 From empty volumes, `make up` reached all-healthy in 17.1–18.7 s (3 runs, images cached; the first build downloads images and jars and takes longer). Rows appear in Postgres within seconds.
 
