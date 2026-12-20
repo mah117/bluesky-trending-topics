@@ -117,7 +117,7 @@ services:
       KAFKA_TOPIC: ${KAFKA_TOPIC:-jetstream.events}
       PG_DSN: postgresql://${POSTGRES_USER:-trends}:${POSTGRES_PASSWORD:-trends}@postgres:5432/${POSTGRES_DB:-trends}
       CHECKPOINT_DIR: /checkpoints
-      WATERMARK_DELAY: ${WATERMARK_DELAY:-30 seconds}
+      WATERMARK_DELAY: ${WATERMARK_DELAY:-2 minutes}
       TRIGGER_INTERVAL: ${TRIGGER_INTERVAL:-0 seconds}
       SHUFFLE_PARTITIONS: ${SHUFFLE_PARTITIONS:-4}
       MAX_OFFSETS_PER_TRIGGER: ${MAX_OFFSETS_PER_TRIGGER:-200000}

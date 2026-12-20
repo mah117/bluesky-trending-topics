@@ -19,7 +19,7 @@ class JobConfig:
         default_factory=lambda: _env("PG_DSN", "postgresql://trends:trends@localhost:5432/trends")
     )
     # Chosen from the measured lateness distribution (docs/DECISIONS.md D-012).
-    watermark_delay: str = field(default_factory=lambda: _env("WATERMARK_DELAY", "30 seconds"))
+    watermark_delay: str = field(default_factory=lambda: _env("WATERMARK_DELAY", "2 minutes"))
     trigger_interval: str = field(default_factory=lambda: _env("TRIGGER_INTERVAL", "0 seconds"))
     max_offsets_per_trigger: int = field(
         default_factory=lambda: int(_env("MAX_OFFSETS_PER_TRIGGER", "200000"))
