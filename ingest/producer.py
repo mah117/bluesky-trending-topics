@@ -48,17 +48,20 @@ class Stats:
 
 
 def _header_list(h: dict[str, str | bytes | None] | Headers | None) -> Headers:
+    """Normalize Kafka message headers to a list of (key, value) pairs."""
     if h is None:
         return []
     return list(h.items()) if isinstance(h, dict) else list(h)
 
 
 def now_us() -> int:
+    """Current wall-clock time in microseconds."""
     return time.time_ns() // 1000
 
 
 class JetstreamProducer:
     def __init__(self, cfg: ProducerConfig) -> None:
+        """Create the Kafka producer, cursor tracker, counters and stop flag."""
         self.cfg = cfg
         self.kafka = Producer(cfg.kafka_conf())
         self.tracker = CursorTracker()
@@ -75,6 +78,7 @@ class JetstreamProducer:
         headers: Headers,
         on_delivery: Any,
     ) -> None:
+        """Enqueue a message to Kafka; if the local queue is full, wait and retry."""
         while True:
             try:
                 self.kafka.produce(
@@ -86,7 +90,10 @@ class JetstreamProducer:
         self.kafka.poll(0)
 
     def _event_delivery(self, seq: int) -> Any:
+        """Delivery callback for one event: ack on success, DLQ if too large, else requeue."""
+
         def cb(err: KafkaError | None, msg: Message) -> None:
+            """Handle Kafka's delivery report for this event."""
             if err is None:
                 self.stats.delivered += 1
                 self.tracker.ack(seq)
@@ -111,11 +118,13 @@ class JetstreamProducer:
         return cb
 
     def _probe_delivery(self, err: KafkaError | None, msg: Message) -> None:
+        """Delivery callback for latency probes: count and log failures."""
         if err is not None:
             self.stats.delivery_retries += 1
             log_event(log, "probe_delivery_failed", error=str(err))
 
     def _dlq_delivery(self, err: KafkaError | None, msg: Message) -> None:
+        """Delivery callback for DLQ messages: log failures."""
         if err is not None:
             log_event(log, "dlq_delivery_failed", error=str(err))
 
@@ -148,6 +157,7 @@ class JetstreamProducer:
     # ---- frames ------------------------------------------------------------------------
 
     def handle_frame(self, raw: bytes, ingest_us: int) -> None:
+        """Validate one frame and send it to Kafka keyed by event_id (bad frames -> DLQ)."""
         self.stats.events_in += 1
         headers: Headers = [("ingest_ts_us", str(ingest_us).encode())]
         try:
@@ -182,9 +192,11 @@ class JetstreamProducer:
     # ---- loops -------------------------------------------------------------------------
 
     def _url(self, base: str, cursor: int | None) -> str:
+        """Jetstream URL, with ?cursor= when resuming."""
         return base if cursor is None else f"{base}?cursor={cursor}"
 
     async def ws_loop(self) -> None:
+        """Read Jetstream; on errors back off, rotate hosts and resume from the cursor."""
         backoff = self.cfg.backoff_initial_s
         host_idx = 0
         while not self.stop.is_set():
@@ -225,6 +237,7 @@ class JetstreamProducer:
                     await asyncio.wait_for(self.stop.wait(), timeout=delay)
 
     async def probe_loop(self) -> None:
+        """Periodically send a uniquely tagged probe post to measure end-to-end latency."""
         interval = self.cfg.probe_interval_ms / 1000
         while not self.stop.is_set():
             # Event time = newest *real* event time, so probes never advance the watermark
@@ -244,6 +257,7 @@ class JetstreamProducer:
                 await asyncio.wait_for(self.stop.wait(), timeout=interval)
 
     async def housekeeping_loop(self) -> None:
+        """Every 100 ms: serve Kafka callbacks, touch the heartbeat, save the cursor, log stats."""
         last_save = last_stats = time.monotonic()
         last_in = 0
         while not self.stop.is_set():
@@ -276,15 +290,18 @@ class JetstreamProducer:
                 last_in, last_stats = s.events_in, t
 
     def _heartbeat(self) -> None:
+        """Touch the heartbeat file the container healthcheck watches."""
         # Healthcheck: fresh mtime = event loop alive. Kept out of /state (persistent volume).
         with open(HEARTBEAT_PATH, "w"):
             pass
 
     def _save_cursor(self) -> None:
+        """Persist the safe cursor (only events Kafka has acknowledged)."""
         if self.tracker.safe_time_us is not None:
             save_cursor(self.cfg.cursor_path, self.tracker.safe_time_us)
 
     async def run(self) -> None:
+        """Run all loops until stopped, then flush Kafka and save the final cursor."""
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, self.stop.set)
@@ -312,6 +329,7 @@ class JetstreamProducer:
 
 
 def main() -> None:
+    """Entry point: run the producer until SIGTERM/SIGINT."""
     asyncio.run(JetstreamProducer(ProducerConfig()).run())
 
 

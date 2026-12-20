@@ -2,6 +2,8 @@
 
 A streaming pipeline that ingests the live [Bluesky Jetstream](https://github.com/bluesky-social/jetstream) firehose into **Kafka**, aggregates trending **hashtags, link domains and languages** with **Spark Structured Streaming** (event-time windows, watermarks, event-ID dedup), and serves them from **Postgres** (with a Grafana dashboard). It is effectively exactly-once through checkpointed offsets and idempotent upserts.
 
+New here? [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) walks through the code stage by stage, from ingestion to dashboard.
+
 Every number in this README was measured on this repo with the commands shown; see [RESULTS.md](RESULTS.md) for the claim-by-claim table, method, date and hardware.
 
 ## Measured results

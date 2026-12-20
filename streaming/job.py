@@ -63,6 +63,7 @@ EXTRACTED = T.StructType(
 
 @F.udf(returnType=EXTRACTED, useArrow=True)
 def extract_udf(record_json: str | None) -> dict[str, list[str]]:
+    """Spark UDF (Arrow): post record JSON -> its hashtags, link domains and languages."""
     if not record_json:
         return {"tags": [], "domains": [], "langs": []}
     try:
@@ -76,6 +77,7 @@ def extract_udf(record_json: str | None) -> dict[str, list[str]]:
 
 
 def build_session(cfg: JobConfig) -> SparkSession:
+    """Create the local Spark session (UTC, RocksDB state store, small shuffle)."""
     return (
         SparkSession.builder.appName("bsky-trends")
         .master("local[*]")
@@ -94,6 +96,7 @@ def build_session(cfg: JobConfig) -> SparkSession:
 
 
 def read_events(spark: SparkSession, cfg: JobConfig) -> DataFrame:
+    """Kafka -> parsed events with an event-time watermark, deduplicated by event_id."""
     raw = (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", cfg.bootstrap)
@@ -132,6 +135,7 @@ def read_events(spark: SparkSession, cfg: JobConfig) -> DataFrame:
 
 
 def posts(events: DataFrame) -> DataFrame:
+    """Keep only newly created posts and extract their tags, domains and languages."""
     created_posts = (
         (F.col("kind") == "commit")
         & (F.col("collection") == POST_COLLECTION)
@@ -143,12 +147,14 @@ def posts(events: DataFrame) -> DataFrame:
 
 
 def _count(df: DataFrame, window: Column, *keys: str) -> DataFrame:
+    """Count rows per (window, keys), keeping the newest ingest time for latency tracking."""
     return df.groupBy(window.alias("w"), *keys).agg(
         F.count(F.lit(1)).alias("count"), F.max("ingest_us").alias("max_ingest_us")
     )
 
 
 def _rows(df: DataFrame) -> list[tuple[Any, ...]]:
+    """Collect an aggregate micro-batch into (start, end, key, count, max_ingest_us) tuples."""
     return [
         (r["ws"], r["we"], r["key"], int(r["count"]), int(r["max_ingest_us"]))
         for r in df.select(
@@ -162,6 +168,7 @@ def _rows(df: DataFrame) -> list[tuple[Any, ...]]:
 
 
 def start(spark: SparkSession, cfg: JobConfig) -> None:
+    """Define and start both streaming queries (1 min tumbling, 5 min sliding)."""
     # One sink (= one Postgres connection) per query: their foreachBatch calls run
     # concurrently, see PostgresSink.
     sink_1m = PostgresSink(cfg.pg_dsn, cfg.sink_retry_seconds)
@@ -175,6 +182,7 @@ def start(spark: SparkSession, cfg: JobConfig) -> None:
     )
 
     def write_1m(df: DataFrame, batch_id: int) -> None:
+        """foreachBatch writer for the 1-minute hashtag counts."""
         sink_1m.write([("hashtag_counts_1m", _rows(df))], batch_id, "hashtags_1m")
 
     real = p.where(~F.col("did").startswith(PROBE_DID_PREFIX))
@@ -198,6 +206,7 @@ def start(spark: SparkSession, cfg: JobConfig) -> None:
     sliding = _count(dims, F.window("event_time", "5 minutes", "1 minute"), "dim", "key")
 
     def write_5m(df: DataFrame, batch_id: int) -> None:
+        """foreachBatch writer: 5-minute hashtag, domain and language counts in one transaction."""
         df = df.persist()
         try:
             sink_5m.write(
@@ -227,6 +236,7 @@ def start(spark: SparkSession, cfg: JobConfig) -> None:
 
 
 def main() -> None:
+    """Entry point: start the job; exit non-zero if a query stops so Docker restarts it."""
     cfg = JobConfig()
     logging.getLogger("py4j").setLevel(logging.WARNING)
     spark = build_session(cfg)

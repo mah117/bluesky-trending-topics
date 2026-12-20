@@ -27,24 +27,30 @@ ON CONFLICT DO NOTHING
 
 
 def _ts(value: str | None) -> datetime | None:
+    """Parse Spark's ISO timestamp string (or None)."""
     return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
 
 
 class ProgressRecorder(StreamingQueryListener):
     def __init__(self, dsn: str) -> None:
+        """Remember the Postgres DSN; connect lazily on the first progress event."""
         self.dsn = dsn
         self._conn: psycopg.Connection[Any] | None = None
 
     def onQueryStarted(self, event: Any) -> None:
+        """Log when a streaming query starts."""
         log_event(log, "query_started", query=event.name, run_id=str(event.runId))
 
     def onQueryIdle(self, event: Any) -> None:
+        """Ignore idle events (no new data)."""
         pass
 
     def onQueryTerminated(self, event: Any) -> None:
+        """Log when a streaming query stops, with its error if any."""
         log_event(log, "query_terminated", run_id=str(event.runId), error=event.exception)
 
     def onQueryProgress(self, event: Any) -> None:
+        """Write one micro-batch's metrics to stream_progress and the log."""
         p = event.progress
         ops = p.stateOperators or []
         observed = p.observedMetrics.get("parse") if p.observedMetrics else None

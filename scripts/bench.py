@@ -36,16 +36,19 @@ PROBE_INTERVAL_S = 0.2
 
 
 def pct(xs: list[float], p: float) -> float:
+    """Percentile p (0..1) of a list, nearest-rank, rounded to 0.1."""
     xs = sorted(xs)
     return round(xs[min(len(xs) - 1, round(p * (len(xs) - 1)))], 1)
 
 
 def end_offsets(c: Consumer) -> dict[str, int]:
+    """Current end offset of every partition of the events topic."""
     parts = c.list_topics(TOPIC, timeout=10).topics[TOPIC].partitions
     return {str(p): c.get_watermark_offsets(TopicPartition(TOPIC, p), timeout=10)[1] for p in parts}
 
 
 def spark_offsets(conn: psycopg.Connection[Any]) -> dict[str, dict[str, int]]:
+    """Latest Kafka offsets each Spark query has processed (from stream_progress)."""
     rows = conn.execute(
         "SELECT DISTINCT ON (query_name) query_name, end_offsets FROM stream_progress "
         "ORDER BY query_name, batch_ts DESC, batch_id DESC"
@@ -85,6 +88,7 @@ def probes_in_kafka(t_start: float, t_end: float) -> set[str]:
 
 
 def spark_cpu() -> float | None:
+    """Spark container CPU percent from docker stats."""
     out = (
         subprocess.run(
             ["docker", "stats", "--no-stream", "--format", "{{.CPUPerc}}", "bsky-trends-spark-1"],
@@ -102,6 +106,7 @@ def spark_cpu() -> float | None:
 
 
 def spark_config() -> dict[str, str]:
+    """The Spark tuning settings in effect, read from the running container."""
     keys = (
         "TRIGGER_INTERVAL",
         "SHUFFLE_PARTITIONS",
@@ -125,6 +130,7 @@ def spark_config() -> dict[str, str]:
 
 
 def main() -> None:
+    """CLI: sample a live run for N minutes and save throughput/latency/lag/CPU JSON."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--label", required=True)
     ap.add_argument("--minutes", type=float, default=10)

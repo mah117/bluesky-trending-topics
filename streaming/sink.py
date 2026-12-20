@@ -29,6 +29,7 @@ Row = tuple[datetime, datetime, str, int, int]  # window_start, window_end, key,
 
 
 def upsert_sql(table: str) -> str:
+    """Build the idempotent upsert for an aggregate table (overwrites count, never adds)."""
     if table not in AGG_TABLES:
         raise ValueError(f"unknown table {table}")
     return (
@@ -52,12 +53,14 @@ class PostgresSink:
     """
 
     def __init__(self, dsn: str, retry_seconds: float) -> None:
+        """Configure the sink; the connection is opened on first use."""
         self.dsn = dsn
         self.retry_seconds = retry_seconds
         self._conn: psycopg.Connection[Any] | None = None
         self._lock = threading.Lock()
 
     def _connection(self) -> psycopg.Connection[Any]:
+        """Return an idle connection, reconnecting if closed; refuse to nest transactions."""
         if self._conn is None or self._conn.closed:
             self._conn = psycopg.connect(self.dsn, connect_timeout=5)
         if self._conn.info.transaction_status != TransactionStatus.IDLE:
@@ -73,6 +76,7 @@ class PostgresSink:
             self._write(batch, batch_id, query)
 
     def _write(self, batch: Sequence[tuple[str, Iterable[Row]]], batch_id: int, query: str) -> None:
+        """Upsert one batch in one transaction, retrying transient errors until the deadline."""
         materialized = [(t, list(rows)) for t, rows in batch]
         n = sum(len(r) for _, r in materialized)
         deadline = time.monotonic() + self.retry_seconds

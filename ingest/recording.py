@@ -23,19 +23,23 @@ class Frame:
 
 class RecordingWriter:
     def __init__(self, path: str) -> None:
+        """Open a zstd-compressed recording file for writing."""
         self._fh = open(path, "wb")  # noqa: SIM115 - closed in close()
         self._zw = zstandard.ZstdCompressor(level=6).stream_writer(self._fh)
         self.frames = 0
 
     def write(self, frame: Frame) -> None:
+        """Append one frame as an `ingest_us<TAB>raw` line."""
         self._zw.write(b"%d\t%s\n" % (frame.ingest_us, frame.raw))
         self.frames += 1
 
     def close(self) -> None:
+        """Flush the zstd stream and close the file."""
         self._zw.close()  # type: ignore[no-untyped-call]  # also closes the file
 
 
 def read_frames(path: str) -> Iterator[Frame]:
+    """Yield (ingest_us, raw) frames from a recording file."""
     with open(path, "rb") as fh:
         stream = zstandard.ZstdDecompressor().stream_reader(fh)
         for line in io.BufferedReader(cast(io.RawIOBase, stream)):

@@ -104,10 +104,12 @@ def normalize_langs(langs: object) -> list[str]:
 
 
 def _dedup(items: list[str | None]) -> list[str]:
+    """Drop empty values and duplicates, keeping first-seen order."""
     return list(dict.fromkeys(i for i in items if i))
 
 
 def _features(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """All facet features (tags, links, mentions) of a post record."""
     out: list[dict[str, Any]] = []
     facets = record.get("facets")
     if isinstance(facets, list):
@@ -119,6 +121,7 @@ def _features(record: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _embed_uris(embed: object) -> list[object]:
+    """Link URIs from an external embed (also inside recordWithMedia)."""
     if not isinstance(embed, dict):
         return []
     etype = embed.get("$type")

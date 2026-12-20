@@ -14,18 +14,21 @@ from collections import deque
 
 class CursorTracker:
     def __init__(self) -> None:
+        """Start with no events in flight and no safe cursor yet."""
         self._next_seq = 0
         self._done_upto = -1  # highest seq such that all seqs <= it are delivered
         self._pending: deque[tuple[int, int, bool]] = deque()  # (seq, time_us, delivered)
         self._safe_time_us: int | None = None
 
     def register(self, time_us: int) -> int:
+        """Track a newly produced event; returns its sequence number for the ack."""
         seq = self._next_seq
         self._next_seq += 1
         self._pending.append((seq, time_us, False))
         return seq
 
     def ack(self, seq: int) -> None:
+        """Mark an event delivered; advance the safe cursor over the delivered prefix."""
         idx = seq - (self._done_upto + 1)
         if idx < 0 or idx >= len(self._pending):
             return
@@ -43,10 +46,12 @@ class CursorTracker:
 
     @property
     def in_flight(self) -> int:
+        """Number of events produced but not yet acknowledged by Kafka."""
         return len(self._pending)
 
 
 def load_cursor(path: str) -> int | None:
+    """Load the saved Jetstream cursor (time_us); None if missing or corrupt."""
     try:
         with open(path) as f:
             return int(json.load(f)["time_us"])

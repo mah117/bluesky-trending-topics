@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 
 def _env(name: str, default: str) -> str:
+    """Read an environment variable, falling back to a default."""
     return os.environ.get(name, default)
 
 

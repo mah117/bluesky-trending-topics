@@ -31,6 +31,7 @@ log = get_logger("replay_server")
 
 class Timeline:
     def __init__(self, path: str, minutes: float, start_us: int, speed: float) -> None:
+        """Load up to `minutes` of a recording and re-anchor its times to start at start_us."""
         self.times: list[int] = []
         self.raws: list[bytes] = []
         first: int | None = None
@@ -49,12 +50,14 @@ class Timeline:
         }
 
     def frame(self, i: int) -> bytes:
+        """Event i with time_us rewritten onto the replay timeline."""
         evt = orjson.loads(self.raws[i])
         evt["time_us"] = self.times[i]
         return orjson.dumps(evt)
 
 
 async def stream(ws: ServerConnection, tl: Timeline) -> None:
+    """Serve one websocket client from its ?cursor= position, pacing frames by their time_us."""
     query = parse_qs(urlsplit(ws.request.path if ws.request else "").query)
     cursor = int(query["cursor"][0]) if "cursor" in query else None
     i = 0 if cursor is None else bisect.bisect_left(tl.times, cursor)
@@ -72,6 +75,7 @@ async def stream(ws: ServerConnection, tl: Timeline) -> None:
 
 
 async def main_async(args: argparse.Namespace) -> None:
+    """Load the timeline and serve websocket clients forever."""
     start_us = args.start_us or time.time_ns() // 1000
     tl = Timeline(args.recording, args.minutes, start_us, args.speed)
     log_event(log, "serving", port=args.port, **tl.offset_note)
@@ -80,6 +84,7 @@ async def main_async(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    """CLI: serve a recording as a Jetstream-compatible websocket."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("recording")
     ap.add_argument("--minutes", type=float, default=20)

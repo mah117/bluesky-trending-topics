@@ -12,6 +12,7 @@ import orjson
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
+        """Render a log record as a single JSON line (ts, level, logger, msg, fields)."""
         payload: dict[str, Any] = {
             "ts": round(time.time(), 3),
             "level": record.levelname,
@@ -27,6 +28,7 @@ class _JsonFormatter(logging.Formatter):
 
 
 def get_logger(name: str) -> logging.Logger:
+    """Return a logger whose output is one JSON object per line on stdout."""
     root = logging.getLogger()
     if not root.handlers:
         handler = logging.StreamHandler(sys.stdout)
@@ -37,4 +39,5 @@ def get_logger(name: str) -> logging.Logger:
 
 
 def log_event(logger: logging.Logger, msg: str, **fields: Any) -> None:
+    """Log a message with structured key/value fields attached."""
     logger.info(msg, extra={"fields": fields})

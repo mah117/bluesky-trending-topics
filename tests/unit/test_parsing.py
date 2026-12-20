@@ -34,10 +34,12 @@ from streaming.parsing import extract, normalize_domain, normalize_langs, normal
     ],
 )
 def test_normalize_tag(raw: object, expected: str | None) -> None:
+    """Hashtag normalization: NFKC, casefold, strip '#', reject junk."""
     assert normalize_tag(raw) == expected
 
 
 def test_turkish_dotted_capital_i_is_locale_independent() -> None:
+    """Turkish dotted I normalizes the same way in every locale."""
     # Documented behavior: casefold is locale-independent, so U+0130 keeps a combining dot.
     assert normalize_tag("\u0130stanbul") == "i\u0307stanbul"
     assert normalize_tag("ISTANBUL") == "istanbul"
@@ -74,6 +76,7 @@ def test_turkish_dotted_capital_i_is_locale_independent() -> None:
     ],
 )
 def test_normalize_domain(uri: object, expected: str | None) -> None:
+    """Domain normalization: registrable domain (eTLD+1), punycode, no IPs."""
     assert normalize_domain(uri) == expected
 
 
@@ -96,10 +99,12 @@ def test_normalize_domain(uri: object, expected: str | None) -> None:
     ],
 )
 def test_normalize_langs(langs: object, expected: list[str]) -> None:
+    """Language normalization: primary subtag, lowercase, 'und' when missing."""
     assert normalize_langs(langs) == expected
 
 
 def test_extract_real_shaped_post() -> None:
+    """Realistic post: facet and field tags merge and dedupe; links reduce to one domain."""
     record = {
         "$type": "app.bsky.feed.post",
         "text": "x",
@@ -128,6 +133,7 @@ def test_extract_real_shaped_post() -> None:
 
 
 def test_extract_record_with_media_embed_and_garbage() -> None:
+    """Links inside recordWithMedia embeds count; garbage fields are ignored."""
     record = {
         "embed": {
             "$type": "app.bsky.embed.recordWithMedia",
@@ -144,5 +150,6 @@ def test_extract_record_with_media_embed_and_garbage() -> None:
 
 
 def test_extract_empty_record() -> None:
+    """An empty record yields no tags or domains and language 'und'."""
     out = extract({})
     assert (out.tags, out.domains, out.langs) == ([], [], ["und"])

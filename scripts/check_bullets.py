@@ -8,6 +8,7 @@ NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
 def main() -> int:
+    """Exit 1 if any number in the resume bullets is missing from RESULTS.md."""
     results = Path("RESULTS.md").read_text()
     bullets = [
         ln for ln in Path("docs/RESUME_BULLETS.md").read_text().splitlines() if ln.startswith("- ")

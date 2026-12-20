@@ -34,10 +34,12 @@ class Message:
 
     @property
     def event_id(self) -> str:
+        """This message's event_id (same function the producer uses)."""
         return event_id(self.evt)
 
     @property
     def time_us(self) -> int:
+        """This message's event time."""
         return int(self.evt["time_us"])
 
 
@@ -51,10 +53,12 @@ class OracleResult:
 
 
 def _ts(us: int) -> datetime:
+    """Microseconds -> UTC datetime."""
     return datetime.fromtimestamp(us / 1e6, tz=UTC)
 
 
 def _is_post(evt: dict[str, Any]) -> bool:
+    """True for a newly created post."""
     c = evt.get("commit") or {}
     return (
         evt.get("kind") == "commit"

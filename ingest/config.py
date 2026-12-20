@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 
 def _env(name: str, default: str) -> str:
+    """Read an environment variable, falling back to a default."""
     return os.environ.get(name, default)
 
 
@@ -46,6 +47,7 @@ class ProducerConfig:
     stable_connection_s: float = 30.0
 
     def kafka_conf(self) -> dict[str, object]:
+        """Build the librdkafka config: idempotent, acks=all, lz4, sized for 4 MiB frames."""
         return {
             "bootstrap.servers": self.bootstrap,
             "client.id": "jetstream-producer",

@@ -23,6 +23,7 @@ Record = dict[str, Any]
 
 
 def pg_top(table: str, ws: int, we: int, top: int) -> list[tuple[str, int]]:
+    """Top-N keys of one window from Postgres (via psql)."""
     sql = (
         f"select key, count from {table} where window_start = to_timestamp({ws}) "
         f"and window_end = to_timestamp({we}) and key not like '\\_\\_probe%' "
@@ -86,16 +87,19 @@ def raw_posts(bootstrap: str, topic: str, ws: int, we: int) -> dict[str, tuple[i
 
 
 def _features(rec: Record) -> list[Record]:
+    """All facet features of a record."""
     return [f for facet in rec.get("facets") or [] for f in facet.get("features") or []]
 
 
 def has_tag(rec: Record, key: str) -> bool:
+    """Whether a post contains this hashtag (independent simple rule)."""
     tags = [f.get("tag", "") for f in _features(rec) if f.get("$type", "").endswith("#tag")]
     tags += [t for t in rec.get("tags") or [] if isinstance(t, str)]
     return any(t.lower().lstrip("#") == key for t in tags)
 
 
 def has_domain(rec: Record, key: str) -> bool:
+    """Whether a post links to this domain (independent simple rule)."""
     uris = [f.get("uri", "") for f in _features(rec) if f.get("$type", "").endswith("#link")]
     embed = rec.get("embed") or {}
     for e in (embed, embed.get("media") or {}):
@@ -112,6 +116,7 @@ def has_domain(rec: Record, key: str) -> bool:
 
 
 def has_lang(rec: Record, key: str) -> bool:
+    """Whether a post is in this language (independent simple rule)."""
     langs = [x for x in rec.get("langs") or [] if isinstance(x, str)]
     if key == "und":
         return not langs
@@ -119,6 +124,7 @@ def has_lang(rec: Record, key: str) -> bool:
 
 
 def main() -> None:
+    """CLI: recount a closed window's top keys from raw Kafka and compare to Postgres."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--bootstrap", default="localhost:9094")
     ap.add_argument("--topic", default="jetstream.events")

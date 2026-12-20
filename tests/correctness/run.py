@@ -36,10 +36,12 @@ QUERIES = ("hashtags_1m", "sliding_5m")
 
 
 def compose(*args: str) -> None:
+    """Run a docker compose command against the isolated test stack."""
     subprocess.run([*PROJECT, *args], check=True)
 
 
 def produce(messages: list[Message], speed: float) -> None:
+    """Produce the test messages to Kafka at `speed`, failing on any delivery error."""
     p = Producer(
         {"bootstrap.servers": BOOTSTRAP, "enable.idempotence": True, "acks": "all", "linger.ms": 5}
     )
@@ -64,6 +66,7 @@ def produce(messages: list[Message], speed: float) -> None:
 
 
 def kafka_end_offsets() -> dict[str, int]:
+    """Current end offset of every partition of the events topic."""
     c = Consumer({"bootstrap.servers": BOOTSTRAP, "group.id": "correctness-offsets"})
     parts = c.list_topics(TOPIC, timeout=10).topics[TOPIC].partitions
     ends = {str(p): c.get_watermark_offsets(TopicPartition(TOPIC, p), timeout=10)[1] for p in parts}
@@ -94,6 +97,7 @@ def wait_caught_up(timeout_s: float = 600) -> None:
 
 
 def read_tables() -> dict[str, Counter[Key]]:
+    """Read all aggregate tables from Postgres as Counters."""
     out: dict[str, Counter[Key]] = {}
     with psycopg.connect(PG_DSN) as conn:
         for t in TABLES:
@@ -103,6 +107,7 @@ def read_tables() -> dict[str, Counter[Key]]:
 
 
 def compare(expected: dict[str, Counter[Key]], actual: dict[str, Counter[Key]]) -> dict[str, Any]:
+    """Compare oracle vs Postgres per table: double-counted, under-counted, missing, extra rows."""
     report: dict[str, Any] = {}
     for t in TABLES:
         e, a = expected[t], actual[t]
@@ -125,6 +130,7 @@ def compare(expected: dict[str, Counter[Key]], actual: dict[str, Counter[Key]]) 
 
 
 def spark_late_drops() -> dict[str, int]:
+    """Late rows Spark dropped per query (from stream_progress)."""
     with psycopg.connect(PG_DSN) as conn:
         return dict(
             conn.execute(
@@ -135,6 +141,7 @@ def spark_late_drops() -> dict[str, int]:
 
 
 def main() -> None:
+    """CLI: run the oracle test end to end and write the report."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--recording", default="data/recordings/phase2.jsonl.zst")
     ap.add_argument("--minutes", type=float, default=6)

@@ -25,10 +25,12 @@ from ingest.recording import read_frames
 
 
 def sh(*cmd: str) -> str:
+    """Run a command and return its stdout."""
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def wait_healthy(service: str, timeout: float = 120) -> float:
+    """Wait until a compose service reports healthy; returns seconds waited."""
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
         cid = sh("docker", "compose", "ps", "-q", service)
@@ -39,6 +41,7 @@ def wait_healthy(service: str, timeout: float = 120) -> float:
 
 
 def fault_kill9() -> None:
+    """Fault: kill -9 the producer process."""
     # Crash the Python process (not a docker stop): tini exits, the restart policy restarts it.
     subprocess.run(
         ["docker", "compose", "exec", "-d", "producer", "pkill", "-9", "-f", "ingest.producer"],
@@ -47,6 +50,7 @@ def fault_kill9() -> None:
 
 
 def fault_partition(seconds: float) -> None:
+    """Fault: disconnect the producer from the network for `seconds`."""
     cid = sh("docker", "compose", "ps", "-q", "producer")
     net = "bsky-trends_default"
     sh("docker", "network", "disconnect", net, cid)
@@ -55,10 +59,12 @@ def fault_partition(seconds: float) -> None:
 
 
 def fault_graceful_restart() -> None:
+    """Fault: graceful producer restart (SIGTERM)."""
     sh("docker", "compose", "restart", "producer")
 
 
 def kafka_event_ids(bootstrap: str, topic: str) -> collections.Counter[str]:
+    """Count every event_id currently in the Kafka topic."""
     c = Consumer(
         {
             "bootstrap.servers": bootstrap,
@@ -84,6 +90,7 @@ def kafka_event_ids(bootstrap: str, topic: str) -> collections.Counter[str]:
 
 
 def main() -> None:
+    """CLI: inject producer faults while a recorder runs, then check nothing is missing."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--recording", default="data/recordings/fault_window.jsonl.zst")
     ap.add_argument("--bootstrap", default="localhost:9094")

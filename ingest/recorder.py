@@ -20,6 +20,7 @@ DEFAULT_URL = "wss://jetstream2.us-east.bsky.network/subscribe"
 
 
 async def record(url: str, seconds: float, out: str) -> int:
+    """Record raw Jetstream frames with their arrival time to a zstd file for `seconds`."""
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     writer = RecordingWriter(out)
     deadline = time.monotonic() + seconds
@@ -43,6 +44,7 @@ async def record(url: str, seconds: float, out: str) -> int:
 
 
 def main() -> None:
+    """CLI: record live Jetstream to a file."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default=DEFAULT_URL)
     ap.add_argument("--seconds", type=float, default=600)

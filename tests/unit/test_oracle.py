@@ -8,6 +8,7 @@ T0 = 1_797_730_000 * 1_000_000 // MIN * MIN  # minute-aligned
 
 
 def post(n: int, t: int, tags: list[str], langs: list[str] | None = None) -> dict[str, Any]:
+    """A minimal post event with the given tags and languages."""
     return {
         "did": f"did:plc:u{n}",
         "time_us": t,
@@ -23,10 +24,12 @@ def post(n: int, t: int, tags: list[str], langs: list[str] | None = None) -> dic
 
 
 def ts(us: int) -> datetime:
+    """Microseconds -> UTC datetime."""
     return datetime.fromtimestamp(us / 1e6, tz=UTC)
 
 
 def test_duplicates_count_once_and_windows_are_correct() -> None:
+    """The oracle counts duplicates once and puts posts in the right windows."""
     e = post(1, T0 + 5_000_000, ["A"])
     msgs = [
         Message(e, 1, 1, "base"),
@@ -44,6 +47,7 @@ def test_duplicates_count_once_and_windows_are_correct() -> None:
 
 
 def test_phase2_late_beyond_watermark_dropped_within_counted() -> None:
+    """The oracle drops events later than the watermark and counts the ones within it."""
     delay = 120 * 1_000_000
     msgs = [
         Message(post(1, T0 + 10 * MIN, ["x"]), 1, 1, "base"),
@@ -57,6 +61,7 @@ def test_phase2_late_beyond_watermark_dropped_within_counted() -> None:
 
 
 def test_non_posts_and_deletes_are_not_counted() -> None:
+    """Likes and deletes are not counted as posts."""
     like = {
         "did": "did:plc:z",
         "time_us": T0,

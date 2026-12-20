@@ -28,12 +28,14 @@ THRESHOLDS_S = (0.5, 1, 2, 5, 10, 20, 30, 60)
 
 
 def from_recording(path: str) -> Iterable[tuple[str, int]]:
+    """(event_id, time_us) pairs in recording order."""
     for f in read_frames(path):
         evt = orjson.loads(f.raw)
         yield event_id(evt), int(evt["time_us"])
 
 
 def from_kafka(bootstrap: str, topic: str) -> list[tuple[str, int]]:
+    """(event_id, time_us) pairs in Kafka arrival order across all partitions."""
     c = Consumer(
         {
             "bootstrap.servers": bootstrap,
@@ -74,6 +76,7 @@ def from_kafka(bootstrap: str, topic: str) -> list[tuple[str, int]]:
 
 
 def analyze(events: Iterable[tuple[str, int]]) -> dict[str, object]:
+    """Measure how far behind the running max event time each event arrives."""
     seen: set[str] = set()
     max_t = 0
     late_first: list[float] = []
@@ -93,6 +96,7 @@ def analyze(events: Iterable[tuple[str, int]]) -> dict[str, object]:
         max_t = max(max_t, t)
 
     def summary(xs: list[float], n: int) -> dict[str, object]:
+        """Percentiles of lateness for one group of events."""
         xs = sorted(xs)
         q = (lambda p: round(xs[min(len(xs) - 1, int(p * len(xs)))], 3)) if xs else (lambda p: 0)
         return {
@@ -109,6 +113,7 @@ def analyze(events: Iterable[tuple[str, int]]) -> dict[str, object]:
 
 
 def main() -> None:
+    """CLI: write the lateness distribution used to pick the watermark."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--recording")
     ap.add_argument("--kafka", action="store_true")

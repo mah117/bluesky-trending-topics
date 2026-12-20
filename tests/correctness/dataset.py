@@ -27,6 +27,7 @@ SECOND_US = 1_000_000
 
 
 def _is_tagged_post(evt: dict[str, Any]) -> bool:
+    """True for a newly created post that has at least one hashtag."""
     c = evt.get("commit") or {}
     rec = c.get("record") or {}
     return (
@@ -38,6 +39,7 @@ def _is_tagged_post(evt: dict[str, Any]) -> bool:
 
 
 def _synthetic_post(i: int, time_us: int, tag: str) -> dict[str, Any]:
+    """A synthetic post with one hashtag (used for late-event injections)."""
     return {
         "did": f"did:plc:correctnesstest{i:05d}",
         "time_us": time_us,
@@ -62,6 +64,7 @@ def _synthetic_post(i: int, time_us: int, tag: str) -> dict[str, Any]:
 
 
 def build(recording: str, minutes: float, seed: int = 42) -> tuple[list[Message], list[Message]]:
+    """Build the test messages: a real slice plus seeded duplicates and late events."""
     rng = random.Random(seed)
     frames = []
     for f in read_frames(recording):

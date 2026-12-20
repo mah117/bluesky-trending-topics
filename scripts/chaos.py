@@ -55,10 +55,12 @@ PROBE_FILTER = "starts_with(key, '__probe_')"
 
 
 def compose(*args: str, check: bool = True) -> None:
+    """Run a docker compose command against the isolated chaos stack."""
     subprocess.run([*PROJECT, *args], check=check, capture_output=True)
 
 
 def now_us() -> int:
+    """Current wall-clock time in microseconds."""
     return time.time_ns() // 1000
 
 
@@ -99,6 +101,7 @@ def wait_recovery(t_fault_us: int, after_us: int, timeout_s: float = 180) -> flo
 
 
 def closed_watermark() -> datetime | None:
+    """Watermark of the slower query: windows ending before it are final."""
     rows = pg_query(
         "SELECT min(wm) FROM (SELECT DISTINCT ON (query_name) watermark AS wm FROM "
         "stream_progress ORDER BY query_name, batch_ts DESC, batch_id DESC) t"
@@ -107,6 +110,7 @@ def closed_watermark() -> datetime | None:
 
 
 def read_tables(until: datetime | None) -> dict[str, Counter[Key]]:
+    """Read aggregate tables from Postgres, optionally only windows ending by `until`."""
     out: dict[str, Counter[Key]] = {}
     for t in TABLES:
         rows = (
@@ -120,10 +124,12 @@ def read_tables(until: datetime | None) -> dict[str, Counter[Key]]:
 
 
 def restrict(tables: dict[str, Counter[Key]], until: datetime) -> dict[str, Counter[Key]]:
+    """Keep only windows ending at or before `until`."""
     return {t: Counter({k: v for k, v in c.items() if k[1] <= until}) for t, c in tables.items()}
 
 
 def mismatches(report: dict[str, Any]) -> int:
+    """Total mismatched rows in a comparison report."""
     return sum(
         v[k]
         for v in report.values()
@@ -158,6 +164,7 @@ def wait_consumed(timeout_s: float = 300) -> None:
 
 
 def main() -> None:
+    """CLI: run the fault trials, check the oracle after each, write the report."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--recording", default="data/recordings/phase2.jsonl.zst")
     ap.add_argument("--trials", type=int, default=5)

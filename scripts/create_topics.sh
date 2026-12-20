@@ -6,6 +6,7 @@
 # dlq:    malformed frames, kept 7 days for inspection.
 set -euo pipefail
 KT=/opt/kafka/bin/kafka-topics.sh
+# Create a topic if it does not exist: create NAME PARTITIONS [--config k=v ...]
 create() {
   "$KT" --bootstrap-server "$BOOTSTRAP" --create --if-not-exists --topic "$1" \
         --partitions "$2" --replication-factor 1 "${@:3}"

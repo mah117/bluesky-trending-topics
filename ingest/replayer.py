@@ -25,6 +25,7 @@ log = get_logger("replayer")
 
 
 def shift_time(raw: bytes, offset_us: int) -> bytes:
+    """Return the event with time_us shifted by offset_us."""
     evt = orjson.loads(raw)
     evt["time_us"] = int(evt["time_us"]) + offset_us
     return orjson.dumps(evt)
@@ -48,11 +49,13 @@ def paced(frames: Iterable[Frame], speed: float) -> Iterator[Frame]:
 def replay(
     frames: Iterable[Frame], producer: Producer, topic: str, speed: float, shift_to_now: bool
 ) -> int:
+    """Produce recorded frames straight to Kafka at `speed`; raises if any delivery fails."""
     offset_us: int | None = None
     sent = 0
     failed: list[str] = []
 
     def on_delivery(err: KafkaError | None, _msg: Message) -> None:
+        """Collect delivery failures so the replay can fail loudly."""
         if err is not None:
             failed.append(str(err))
 
@@ -81,6 +84,7 @@ def replay(
 
 
 def make_producer(bootstrap: str) -> Producer:
+    """Kafka producer for replays (idempotent, acks=all)."""
     return Producer(
         {
             "bootstrap.servers": bootstrap,
@@ -94,6 +98,7 @@ def make_producer(bootstrap: str) -> Producer:
 
 
 def main() -> None:
+    """CLI: replay a recording into Kafka."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("recording")
     ap.add_argument("--bootstrap", default="localhost:9094")
