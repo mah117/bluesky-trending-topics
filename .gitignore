@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+
+# Config / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime state: never commit
+data/
+checkpoints/
+*.jsonl
+*.jsonl.zst
+*.zst
+*.parquet
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Raw benchmark dumps (summaries live in docs/)
+results/raw/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
