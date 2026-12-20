@@ -37,6 +37,10 @@ class ProducerConfig:
     stats_interval_s: float = field(
         default_factory=lambda: float(_env("STATS_INTERVAL_SECONDS", "10"))
     )
+    # Kept in step with the broker/topic limit (docker-compose KAFKA_MESSAGE_MAX_BYTES).
+    max_message_bytes: int = field(
+        default_factory=lambda: int(_env("MAX_MESSAGE_BYTES", str(4 * 1024 * 1024)))
+    )
     backoff_initial_s: float = 1.0
     backoff_max_s: float = 30.0
     stable_connection_s: float = 30.0
@@ -53,4 +57,6 @@ class ProducerConfig:
             "message.timeout.ms": 120_000,
             "queue.buffering.max.messages": 500_000,
             "statistics.interval.ms": 0,
+            # Producer limit is the whole request; leave headroom over max_message_bytes.
+            "message.max.bytes": self.max_message_bytes + 64 * 1024,
         }

@@ -27,6 +27,9 @@ class JobConfig:
     shuffle_partitions: int = field(default_factory=lambda: int(_env("SHUFFLE_PARTITIONS", "4")))
     starting_offsets: str = field(default_factory=lambda: _env("STARTING_OFFSETS", "earliest"))
     driver_memory: str = field(default_factory=lambda: _env("SPARK_DRIVER_MEMORY", "2g"))
+    # Only the correctness test's negative control sets this to false, proving the oracle
+    # detects double counting when dedup is missing.
+    dedup: bool = field(default_factory=lambda: _env("DEDUP", "true").lower() == "true")
     sink_retry_seconds: float = field(
         default_factory=lambda: float(_env("SINK_RETRY_SECONDS", "120"))
     )

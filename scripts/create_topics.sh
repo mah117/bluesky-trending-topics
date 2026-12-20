@@ -12,6 +12,10 @@ create() {
 }
 create "${EVENTS_TOPIC:-jetstream.events}" "$PARTITIONS" \
   --config retention.ms=86400000 --config retention.bytes=1073741824 \
-  --config compression.type=producer --config message.timestamp.type=LogAppendTime
+  --config compression.type=producer --config message.timestamp.type=LogAppendTime \
+  --config max.message.bytes=4325376
 create "${DLQ_TOPIC:-jetstream.dlq}" 1 --config retention.ms=604800000
+# Config changes must also reach topics that already exist (create is a no-op for them).
+/opt/kafka/bin/kafka-configs.sh --bootstrap-server "$BOOTSTRAP" --alter --entity-type topics \
+  --entity-name "${EVENTS_TOPIC:-jetstream.events}" --add-config max.message.bytes=4325376
 "$KT" --bootstrap-server "$BOOTSTRAP" --describe --topic "${EVENTS_TOPIC:-jetstream.events}"

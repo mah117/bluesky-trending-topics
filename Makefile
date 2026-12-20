@@ -1,4 +1,4 @@
-.PHONY: help up down clean ps logs psql test lint typecheck record fault-ingest lateness spot-check
+.PHONY: help up down clean ps logs psql test lint typecheck record fault-ingest lateness spot-check test-correctness
 
 COMPOSE ?= docker compose
 PSQL = $(COMPOSE) exec -T postgres psql -U trends -d trends
@@ -45,3 +45,7 @@ lateness:  ## Measure event-time lateness distribution (watermark choice, D-012)
 
 spot-check:  ## Recount top-N of one closed window per table from raw Kafka events
 	uv run python scripts/spot_check.py --minutes-ago 8 --top 8
+
+test-correctness:  ## Isolated stack: recorded slice + injected dups/late events vs. oracle (+ negative control)
+	uv run python -m tests.correctness.run
+	uv run python -m tests.correctness.run --negative-control --report docs/results/phase5_negative_control.json

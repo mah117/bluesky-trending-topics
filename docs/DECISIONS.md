@@ -99,3 +99,18 @@ Choice: **2 minutes**, ~4× the observed worst case. Cost: in update mode the de
 
 ## D-014 Two streaming queries in one driver
 `hashtags_1m` and `sliding_5m` each read Kafka and dedup independently (two checkpoints). Spark cannot run two windowed aggregations with different window specs in one query. Two queries in one JVM share the restart (one container, one recovery) and double only the Kafka read, which is negligible at ~0.25 MB/s.
+
+## D-015 Oversize frames (bug found live)
+A real Jetstream frame exceeded Kafka's default 1 MB limit. `produce()` raised, the producer crashed, resumed from its cursor (before the frame) and crashed again: a crash loop (6 restarts, a ~2.5 min outage). Fix:
+- Limits raised to 4 MiB end to end (broker `message.max.bytes`, topic `max.message.bytes`, producer `message.max.bytes`); legitimate large records fit.
+- Anything above that goes to the DLQ as a small metadata summary (did, kind, collection, rkey, rev, size) with `error=oversize`, counted in the `oversize` stat. Its cursor slot is acknowledged so it never blocks the cursor.
+- A broker-side `MSG_SIZE_TOO_LARGE` in the delivery callback takes the same path (re-enqueueing it would loop forever).
+- Malformed frames sent to the DLQ are truncated to 64 KiB (`original_size` header).
+
+The ~2.5 min outage also tested D-012 for real: catch-up batches of 199,996 rows, and Spark recorded **0** late-dropped rows.
+
+## D-016 Correctness methodology
+- **Isolated stack:** compose project `bsky-test` (own ports and volumes) beside the live stack; smaller memory limits via `tests/correctness/test.env`. The first attempt ran with full limits and pushed the 8 GB Docker VM into an unresponsive state; the VM was raised to 10 GB and the test stack slimmed to ~3 GB.
+- **Paced phase 1 (20× real time):** production at full speed into 6 partitions creates partition skew (D-012) that would make Spark's legitimate drops depend on batch timing. At 20× with `linger.ms=5`, skew is about 0.1 s of event time, far below the margin. 20× is used **only for correctness**, never as a throughput claim (D-001).
+- **Two phases** make beyond-watermark drops deterministic: phase 2 is sent only after both queries have committed offsets equal to the topic end.
+- **Shared normalization:** the oracle reuses `streaming.parsing` (unit-tested separately). It independently re-implements dedup, lateness, window assignment and counting.

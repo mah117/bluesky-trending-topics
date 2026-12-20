@@ -114,7 +114,7 @@ def read_events(spark: SparkSession, cfg: JobConfig) -> DataFrame:
     # Malformed rows are counted (observed metric -> stream_progress.parse_failures), never
     # silently dropped; the producer already routes undecodable frames to the DLQ topic.
     parsed = parsed.observe("parse", F.sum(F.when(bad, 1).otherwise(0)).alias("parse_failures"))
-    return (
+    events = (
         parsed.where(~bad)
         .select(
             "event_id",
@@ -127,8 +127,8 @@ def read_events(spark: SparkSession, cfg: JobConfig) -> DataFrame:
             F.col("e.commit.record").alias("record"),
         )
         .withWatermark("event_time", cfg.watermark_delay)
-        .dropDuplicatesWithinWatermark(["event_id"])
     )
+    return events.dropDuplicatesWithinWatermark(["event_id"]) if cfg.dedup else events
 
 
 def posts(events: DataFrame) -> DataFrame:
@@ -233,6 +233,7 @@ def main() -> None:
     log_event(
         log,
         "started",
+        dedup=cfg.dedup,
         topic=cfg.topic,
         watermark=cfg.watermark_delay,
         trigger=cfg.trigger_interval,

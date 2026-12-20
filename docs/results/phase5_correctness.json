@@ -1,0 +1,79 @@
+{
+  "dataset": {
+    "recording_minutes": 6,
+    "messages_phase1": 139753,
+    "messages_phase2": 500,
+    "injections": {
+      "base": 137053,
+      "dup_exact": 2000,
+      "dup_shifted": 300,
+      "late_within": 400,
+      "stale_dup": 200,
+      "late_beyond": 200,
+      "late_ok": 100
+    },
+    "phase1_max_first_copy_lateness_s": 90.990773,
+    "replay_speed": 20
+  },
+  "oracle": {
+    "counted_post_events": 13348,
+    "duplicates_dropped": 2300,
+    "late_dropped": 400,
+    "late_dropped_by_label": {
+      "stale_dup": 200,
+      "late_beyond": 200
+    }
+  },
+  "spark_late_rows_dropped_per_query": {
+    "hashtags_1m": 400,
+    "sliding_5m": 400
+  },
+  "tables": {
+    "hashtag_counts_1m": {
+      "oracle_rows": 3926,
+      "postgres_rows": 3926,
+      "oracle_total_count": 5057,
+      "postgres_total_count": 5057,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": []
+    },
+    "hashtag_counts_5m": {
+      "oracle_rows": 16791,
+      "postgres_rows": 16791,
+      "oracle_total_count": 25285,
+      "postgres_total_count": 25285,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": []
+    },
+    "domain_counts_5m": {
+      "oracle_rows": 5463,
+      "postgres_rows": 5463,
+      "oracle_total_count": 14860,
+      "postgres_total_count": 14860,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": []
+    },
+    "lang_counts_5m": {
+      "oracle_rows": 325,
+      "postgres_rows": 325,
+      "oracle_total_count": 66815,
+      "postgres_total_count": 66815,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": []
+    }
+  },
+  "total_mismatched_rows": 0,
+  "double_counted_rows_total": 0
+}

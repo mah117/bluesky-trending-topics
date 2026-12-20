@@ -22,10 +22,13 @@ so producer, Spark and Postgres share a clock; no cross-machine skew is involved
 - **Pass:** the stated number is exactly what was measured live. 1K+ is claimed only if a live run measures it.
 
 ## C2: Duplicates and late events
-- **Ground truth:** a recorded live slice (`make record`) replayed into a dedicated topic with **injected** faults: (a) D exact duplicates (same event_id, same payload), (b) L1 events late by less than the watermark delay, (c) L2 events late by more than the watermark delay, after the watermark has advanced past their window.
-- **Oracle:** pure Python over the replayed sequence. It dedups by event_id, drops events whose event time is below the watermark at arrival (computed with the same rule Spark uses: `max_event_time_seen − delay`, advanced per micro-batch, so the oracle replays batch boundaries recorded by the job) and counts per (window, key).
-- **Measure:** `double_counted_rows = #rows where pg.count > oracle.count`; `undercounted_rows` likewise; `missing_rows`/`extra_rows`.
-- **Pass:** double_counted_rows = 0 (measured), all other diffs = 0; the report lists the L2 events dropped and why.
+- **Ground truth:** a 6-minute slice of a real recording (137,053 events) replayed into an isolated stack (`make test-correctness`), with known injections.
+  - **Phase 1** (paced replay while Spark runs): 2,000 exact duplicates, 300 duplicates with `time_us` shifted ±500 ms (cross-instance failover), and 400 real posts moved 30–90 s later in arrival order (late, but inside the 2-min watermark).
+  - **Phase 2** (sent after Spark has consumed phase 1, so the watermark is known exactly): 200 new posts 5–10 min behind the max event time (**beyond** the watermark), 100 new posts 10–60 s behind (within), and 200 stale duplicates older than the watermark.
+- **Oracle:** pure Python, independent of Spark (`tests/correctness/oracle.py`). It keeps the first copy per event_id in arrival order, drops an event if `event_time < max_event_time(previous phases) − 2 min`, and counts posts per window. Within phase 1, batch boundaries are non-deterministic, so by construction no first copy is late by more than 91 s (asserted) and phase 1 can never legitimately drop.
+- **Measure:** per table, `double_counted_rows` (pg.count > oracle.count), `undercounted_rows`, `missing_rows`, `extra_rows`, plus Spark's own `late_rows_dropped`.
+- **Pass:** all four diffs are 0 for every table, and Spark's late-drop count equals the oracle's.
+- **Negative control:** the same test with dedup disabled (`--negative-control`) must report double-counted rows > 0, which proves the check can fail.
 
 ## C3: Effectively-exactly-once and recovery < 30 s
 - **Faults (`make chaos`), ≥ 5 trials each:** `kill -9` of the Spark driver JVM, `docker restart kafka`, `docker restart postgres`, `kill -9` of the producer.

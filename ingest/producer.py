@@ -32,6 +32,7 @@ log = get_logger("producer")
 
 Headers = list[tuple[str, str | bytes | None]]
 HEARTBEAT_PATH = "/tmp/producer.heartbeat"
+DLQ_MAX_RAW_BYTES = 64 * 1024
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Stats:
     events_in: int = 0
     delivered: int = 0
     dlq: int = 0
+    oversize: int = 0
     delivery_retries: int = 0
     probes: int = 0
     reconnects: int = 0
@@ -89,6 +91,12 @@ class JetstreamProducer:
                 self.stats.delivered += 1
                 self.tracker.ack(seq)
                 return
+            if (
+                err.code() == KafkaError.MSG_SIZE_TOO_LARGE
+            ):  # broker-side limit: retrying won't help
+                self._dead_letter_oversize(msg.value() or b"", "broker_rejected_size")
+                self.tracker.ack(seq)
+                return
             # librdkafka already retried for message.timeout.ms; re-enqueue, never drop.
             self.stats.delivery_retries += 1
             log_event(log, "delivery_failed_requeue", error=str(err), seq=seq)
@@ -111,6 +119,32 @@ class JetstreamProducer:
         if err is not None:
             log_event(log, "dlq_delivery_failed", error=str(err))
 
+    def _dead_letter_oversize(self, raw: bytes, reason: str) -> None:
+        """Frames too large for Kafka go to the DLQ as a small metadata summary (counted)."""
+        self.stats.oversize += 1
+        try:
+            evt = orjson.loads(raw)
+            commit = evt.get("commit") or {}
+            summary = {
+                "did": evt.get("did"),
+                "kind": evt.get("kind"),
+                "time_us": evt.get("time_us"),
+                "collection": commit.get("collection"),
+                "rkey": commit.get("rkey"),
+                "rev": commit.get("rev"),
+                "size_bytes": len(raw),
+            }
+        except orjson.JSONDecodeError:
+            summary = {"size_bytes": len(raw), "head": raw[:200].decode("utf-8", "replace")}
+        log_event(log, "oversize_frame", reason=reason, **summary)
+        self._produce(
+            self.cfg.dlq_topic,
+            None,
+            orjson.dumps(summary),
+            [("error", reason.encode())],
+            self._dlq_delivery,
+        )
+
     # ---- frames ------------------------------------------------------------------------
 
     def handle_frame(self, raw: bytes, ingest_us: int) -> None:
@@ -126,13 +160,21 @@ class JetstreamProducer:
             self._produce(
                 self.cfg.dlq_topic,
                 None,
-                raw,
-                [*headers, ("error", repr(exc).encode()[:500])],
+                raw[:DLQ_MAX_RAW_BYTES],
+                [
+                    *headers,
+                    ("error", repr(exc).encode()[:500]),
+                    ("original_size", str(len(raw)).encode()),
+                ],
                 self._dlq_delivery,
             )
             return
         seq = self.tracker.register(time_us)
         self.stats.last_time_us = time_us
+        if len(raw) > self.cfg.max_message_bytes:
+            self._dead_letter_oversize(raw, "exceeds_max_message_bytes")
+            self.tracker.ack(seq)
+            return
         self._produce(
             self.cfg.topic, event_id(evt).encode(), raw, headers, self._event_delivery(seq)
         )
@@ -223,6 +265,7 @@ class JetstreamProducer:
                     events_in=s.events_in,
                     delivered=s.delivered,
                     dlq=s.dlq,
+                    oversize=s.oversize,
                     delivery_retries=s.delivery_retries,
                     probes=s.probes,
                     reconnects=s.reconnects,

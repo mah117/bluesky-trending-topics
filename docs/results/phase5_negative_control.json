@@ -1,0 +1,443 @@
+{
+  "dataset": {
+    "recording_minutes": 6,
+    "messages_phase1": 139753,
+    "messages_phase2": 500,
+    "injections": {
+      "base": 137053,
+      "dup_exact": 2000,
+      "dup_shifted": 300,
+      "late_within": 400,
+      "stale_dup": 200,
+      "late_beyond": 200,
+      "late_ok": 100
+    },
+    "phase1_max_first_copy_lateness_s": 90.990773,
+    "replay_speed": 20
+  },
+  "oracle": {
+    "counted_post_events": 13348,
+    "duplicates_dropped": 2300,
+    "late_dropped": 400,
+    "late_dropped_by_label": {
+      "stale_dup": 200,
+      "late_beyond": 200
+    }
+  },
+  "spark_late_rows_dropped_per_query": {
+    "hashtags_1m": 93,
+    "sliding_5m": 213
+  },
+  "tables": {
+    "hashtag_counts_1m": {
+      "oracle_rows": 3926,
+      "postgres_rows": 3926,
+      "oracle_total_count": 5057,
+      "postgres_total_count": 7423,
+      "double_counted_rows": 1877,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": [
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "a00e7a7f9ee"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "activitypub"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aew"
+          ],
+          "oracle": 3,
+          "postgres": 4
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aewworldsend"
+          ],
+          "oracle": 8,
+          "postgres": 12
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aiart"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ai\u30a4\u30e9\u30b9\u30c8"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "alarm"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ambigram"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "amphibitron"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:28:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "anahita"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        }
+      ]
+    },
+    "hashtag_counts_5m": {
+      "oracle_rows": 16791,
+      "postgres_rows": 16810,
+      "oracle_total_count": 25285,
+      "postgres_total_count": 37196,
+      "double_counted_rows": 8392,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 19,
+      "examples": [
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "a00e7a7f9ee"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "activitypub"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aew"
+          ],
+          "oracle": 3,
+          "postgres": 4
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aewworldsend"
+          ],
+          "oracle": 8,
+          "postgres": 12
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "aiart"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ai\u30a4\u30e9\u30b9\u30c8"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "alarm"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ambigram"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "amphibitron"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "anahita"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        }
+      ]
+    },
+    "domain_counts_5m": {
+      "oracle_rows": 5463,
+      "postgres_rows": 5464,
+      "oracle_total_count": 14860,
+      "postgres_total_count": 19805,
+      "double_counted_rows": 2253,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 1,
+      "examples": [
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "112play.net"
+          ],
+          "oracle": 3,
+          "postgres": 5
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "7tiv.net"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "9to5mac.com"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "allelitewrestling.com"
+          ],
+          "oracle": 1,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "amazon.co.jp"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "bit.ly"
+          ],
+          "oracle": 11,
+          "postgres": 17
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "bleachernation.com"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "blogspot.com"
+          ],
+          "oracle": 5,
+          "postgres": 7
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "boreen.scot"
+          ],
+          "oracle": 1,
+          "postgres": 2
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "bsky.app"
+          ],
+          "oracle": 12,
+          "postgres": 20
+        }
+      ]
+    },
+    "lang_counts_5m": {
+      "oracle_rows": 325,
+      "postgres_rows": 325,
+      "oracle_total_count": 66815,
+      "postgres_total_count": 73882,
+      "double_counted_rows": 153,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0,
+      "examples": [
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ca"
+          ],
+          "oracle": 3,
+          "postgres": 4
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "de"
+          ],
+          "oracle": 15,
+          "postgres": 18
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "en"
+          ],
+          "oracle": 1370,
+          "postgres": 1479
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "es"
+          ],
+          "oracle": 27,
+          "postgres": 30
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "it"
+          ],
+          "oracle": 4,
+          "postgres": 5
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ja"
+          ],
+          "oracle": 278,
+          "postgres": 289
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "ko"
+          ],
+          "oracle": 22,
+          "postgres": 25
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "nl"
+          ],
+          "oracle": 6,
+          "postgres": 8
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "pl"
+          ],
+          "oracle": 2,
+          "postgres": 3
+        },
+        {
+          "key": [
+            "2026-12-20 01:24:00+00:00",
+            "2026-12-20 01:29:00+00:00",
+            "pt"
+          ],
+          "oracle": 54,
+          "postgres": 56
+        }
+      ]
+    }
+  },
+  "total_mismatched_rows": 12695,
+  "double_counted_rows_total": 12675
+}

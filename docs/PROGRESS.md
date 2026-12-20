@@ -1,6 +1,6 @@
 # Progress
 
-## Current phase: 5 (correctness oracle: injected duplicates and late events)
+## Current phase: 6 (chaos: recovery time and oracle match after every fault)
 
 ## Done
 - **Phase 0 (2026-12-20):** Recon on macOS 27 arm64, 10 cores, 16 GB RAM; installed OrbStack (Docker 29.8.2, Compose v5.5.0, VM 10 CPU / 8 GB), OpenJDK 21 and uv-managed Python 3.12. Jetstream is live on all 4 public hosts: ~402 eps unfiltered, ~35 posts/s filtered, wall−time_us p99 ≈ 385 ms. Versions pinned (D-003) and smoke-tested end to end: Kafka 4.3.2 → Spark 4.3.0 → Postgres 17.12. SPEC.md written.
@@ -9,10 +9,12 @@
 - **Phase 3 (2026-12-20):** Spark job: explicit schema, event time = `time_us`, 2-minute watermark chosen from measured lateness (D-012: Jetstream order 0 late / 75,466; Kafka arrival order max 31.5 s, caused by partition skew during outage catch-up), `dropDuplicatesWithinWatermark(event_id)`, tumbling 1 min hashtags, update mode + idempotent upserts (D-011), `trending_hashtags` view with velocity. Spark-recorded late drops: 0 over 631K rows.
 - **Phase 4 (2026-12-20):** Sliding 5 min / 1 min windows for hashtags, domains and languages, one upsert table each (D-013, D-014). `make spot-check` recount from raw Kafka (independent string logic): **32/32 top-N keys match, 0 mismatches** across all four tables (`docs/results/phase4_spot_check.txt`).
 
+- **Phase 5 (2026-12-20):** `make test-correctness`. An isolated stack and a pure-Python oracle replay a real 6-min slice (137,053 events) plus 2,300 injected duplicates, 400 late-within and 400 late-beyond events. **26,505 rows compared across 4 tables: 0 mismatched, 0 double-counted**; Spark late drops = 400 = oracle late drops. Negative control (dedup off): **12,675 double-counted rows detected**. Found and fixed: oversize frames crash-looped the producer (D-015); the Docker VM hung with two full stacks (VM raised to 10 GB, test stack slimmed; D-016). 79 unit tests.
+
 ## Next
-1. Phase 5: batch oracle over a recorded slice + injected duplicates and late events (inside and beyond the watermark), compared with Postgres in an isolated stack; double-count = measured 0.
-2. Phase 6: chaos (kill -9 Spark, restart Kafka/Postgres, kill producer), ≥ 5 trials each, recovery time distribution + oracle match after each.
+1. Phase 6: chaos on an isolated stack fed by a Jetstream-compatible replay server (the real producer runs unchanged). ≥ 5 trials each of kill -9 Spark, restart Kafka, restart Postgres, kill -9 producer; recovery median/worst; oracle match after each trial.
+2. Phase 7: ≥ 10 min live benchmark of latency (probe p50/p95/p99) and throughput; tuning table (Spark currently uses ~360% CPU at ~400 eps with trigger=0).
 
 ## Known issues / open items
 - The Grafana dashboard is not built yet (only the datasource is provisioned).
-- Live rate (~385 eps) is below 1K; per D-001 the claim will state the measured live rate.
+- Live rate (~385–390 eps) is below 1K; per D-001 the claim will state the measured live rate.

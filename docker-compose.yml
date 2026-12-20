@@ -12,14 +12,14 @@ services:
     image: apache/kafka:4.3.2
     <<: *restart
     hostname: kafka
-    ports: ["9094:9094"]
+    ports: ["${KAFKA_HOST_PORT:-9094}:9094"]
     environment:
       CLUSTER_ID: kIQ9cbV6TQq-Ln6HFg2-gA
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9094}
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -29,7 +29,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_HEAP_OPTS: -Xms512m -Xmx1g
+      KAFKA_MESSAGE_MAX_BYTES: 4325376  # 4 MiB + 128 KiB batch overhead
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms512m -Xmx1g}
     volumes: [kafka-data:/var/lib/kafka/data]
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
@@ -37,7 +38,7 @@ services:
       timeout: 10s
       retries: 30
       start_period: 10s
-    mem_limit: 1536m
+    mem_limit: ${KAFKA_MEM_LIMIT:-1536m}
 
   kafka-init:
     image: apache/kafka:4.3.2
@@ -53,7 +54,7 @@ services:
   postgres:
     image: postgres:17.12-bookworm
     <<: *restart
-    ports: ["5432:5432"]
+    ports: ["${PG_HOST_PORT:-5432}:5432"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-trends}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trends}
@@ -66,7 +67,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
-    mem_limit: 1g
+    mem_limit: ${PG_MEM_LIMIT:-1g}
 
   migrate:
     image: postgres:17.12-bookworm
@@ -104,6 +105,15 @@ services:
     stop_grace_period: 30s
     mem_limit: 256m
 
+  # Chaos/benchmark source only (profile "replay"): serves a recording as a Jetstream clone.
+  jetstream-replay:
+    image: bsky-trends/ingest:latest
+    profiles: ["replay"]
+    command: ["python", "-m", "ingest.replay_server", "/recordings/${REPLAY_FILE:-phase2.jsonl.zst}",
+              "--minutes", "${REPLAY_MINUTES:-20}", "--start-us", "${REPLAY_START_US:-0}"]
+    volumes: [./data/recordings:/recordings:ro]
+    mem_limit: 1g
+
   spark:
     build: {context: ., dockerfile: docker/spark.Dockerfile}
     image: bsky-trends/spark:latest
@@ -111,7 +121,7 @@ services:
     depends_on:
       kafka-init: {condition: service_completed_successfully}
       migrate: {condition: service_completed_successfully}
-    ports: ["4040:4040"]
+    ports: ["${SPARK_UI_PORT:-4040}:4040"]
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
       KAFKA_TOPIC: ${KAFKA_TOPIC:-jetstream.events}
@@ -121,7 +131,9 @@ services:
       TRIGGER_INTERVAL: ${TRIGGER_INTERVAL:-0 seconds}
       SHUFFLE_PARTITIONS: ${SHUFFLE_PARTITIONS:-4}
       MAX_OFFSETS_PER_TRIGGER: ${MAX_OFFSETS_PER_TRIGGER:-200000}
-      SPARK_DRIVER_MEMORY: 2g
+      STARTING_OFFSETS: earliest
+      DEDUP: ${DEDUP:-true}
+      SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
     volumes: [spark-checkpoints:/checkpoints]
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:4040/api/v1/applications >/dev/null"]
@@ -129,14 +141,14 @@ services:
       timeout: 3s
       retries: 60
       start_period: 20s
-    mem_limit: 3g
+    mem_limit: ${SPARK_MEM_LIMIT:-3g}
 
   grafana:
     image: grafana/grafana:13.3.3
     <<: *restart
     depends_on:
       migrate: {condition: service_completed_successfully}
-    ports: ["3000:3000"]
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -147,7 +159,7 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-    mem_limit: 256m
+    mem_limit: 384m
 
 volumes:
   kafka-data:
