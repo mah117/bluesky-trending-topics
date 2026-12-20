@@ -1,4 +1,4 @@
-.PHONY: help up down clean ps logs psql test lint typecheck
+.PHONY: help up down clean ps logs psql test lint typecheck record fault-ingest
 
 COMPOSE ?= docker compose
 PSQL = $(COMPOSE) exec -T postgres psql -U trends -d trends
@@ -33,3 +33,9 @@ lint:
 
 typecheck:
 	uv run mypy ingest streaming
+
+record:  ## Record live Jetstream traffic: make record SECONDS=600 OUT=data/recordings/x.jsonl.zst
+	uv run python -m ingest.recorder --seconds $(or $(SECONDS),600) --out $(or $(OUT),data/recordings/slice.jsonl.zst)
+
+fault-ingest:  ## Phase 2 test: producer kill -9 / partition / restart vs. independent recorder
+	uv run python scripts/ingest_fault_test.py --report docs/results/phase2_ingest_faults.json

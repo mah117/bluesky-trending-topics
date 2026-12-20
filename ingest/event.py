@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+import orjson
+
 PROBE_DID_PREFIX = "did:probe:"
 PROBE_TAG_PREFIX = "__probe_"
 
@@ -19,9 +21,12 @@ def event_id(evt: dict[str, Any]) -> str:
     """Deterministic 128-bit hex ID for a Jetstream event.
 
     commit   -> did | commit | collection | rkey | rev | operation
-    identity -> did | identity | seq
-    account  -> did | account | seq
+    identity -> did | identity | canonical payload without `seq`
+    account  -> did | account  | canonical payload without `seq`
     other    -> did | kind | time_us   (unknown kinds have no better stable field)
+
+    `seq` is relay-specific: measured 0/701 matches between two Jetstream instances for the
+    same identity event, while the payload (`time`, `handle`, `active`, `status`) matched.
     """
     did = str(evt.get("did", ""))
     kind = str(evt.get("kind", ""))
@@ -29,8 +34,8 @@ def event_id(evt: dict[str, Any]) -> str:
         c = evt.get("commit") or {}
         parts = [did, kind, c.get("collection"), c.get("rkey"), c.get("rev"), c.get("operation")]
     elif kind in ("identity", "account"):
-        body = evt.get(kind) or {}
-        parts = [did, kind, body.get("seq")]
+        body = {k: v for k, v in (evt.get(kind) or {}).items() if k != "seq"}
+        parts = [did, kind, orjson.dumps(body, option=orjson.OPT_SORT_KEYS).decode()]
     else:
         parts = [did, kind, evt.get("time_us")]
     raw = "|".join("" if p is None else str(p) for p in parts)

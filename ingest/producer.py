@@ -153,7 +153,12 @@ class JetstreamProducer:
             connected_at = time.monotonic()
             try:
                 async with websockets.connect(
-                    url, max_size=None, open_timeout=10, ping_interval=20, ping_timeout=20
+                    url,
+                    max_size=None,
+                    open_timeout=10,
+                    ping_interval=10,
+                    close_timeout=2,
+                    ping_timeout=10,
                 ) as ws:
                     log_event(log, "connected", url=url)
                     while not self.stop.is_set():

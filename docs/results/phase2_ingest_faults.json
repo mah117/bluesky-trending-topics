@@ -1,0 +1,26 @@
+{
+  "window_seconds": 139.5,
+  "faults": [
+    {
+      "fault": "kill9",
+      "fault_s": 0.2,
+      "healthy_after_s": 5.85
+    },
+    {
+      "fault": "network_partition",
+      "fault_s": 20.42,
+      "healthy_after_s": 0.08
+    },
+    {
+      "fault": "graceful_restart",
+      "fault_s": 2.5,
+      "healthy_after_s": 5.48
+    }
+  ],
+  "recorder_events_in_window": 52821,
+  "missing_from_kafka": 0,
+  "missing_by_kind": {},
+  "missing_sample": [],
+  "kafka_messages_total": 535000,
+  "kafka_duplicate_copies": 37019
+}
