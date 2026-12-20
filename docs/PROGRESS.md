@@ -1,6 +1,6 @@
 # Progress
 
-## Current phase: 7 (live performance and latency benchmark)
+## Status: all phases complete (2026-12-20)
 
 ## Done
 - **Phase 0 (2026-12-20):** Recon on macOS 27 arm64, 10 cores, 16 GB RAM; installed OrbStack (Docker 29.8.2, Compose v5.5.0, VM 10 CPU / 8 GB), OpenJDK 21 and uv-managed Python 3.12. Jetstream is live on all 4 public hosts: ~402 eps unfiltered, ~35 posts/s filtered, wall−time_us p99 ≈ 385 ms. Versions pinned (D-003) and smoke-tested end to end: Kafka 4.3.2 → Spark 4.3.0 → Postgres 17.12. SPEC.md written.
@@ -13,10 +13,14 @@
 
 - **Phase 6 (2026-12-20):** `make chaos`. The unmodified producer reads a real recording served at 1× by a Jetstream-compatible replay server (D-018). 20 faults (5 each of kill -9 Spark, restart Kafka, restart Postgres, kill -9 producer), all recovered. Recovery median/worst: Spark 13.25/13.68 s, Kafka 5.44/6.44 s, Postgres 1.88/2.04 s, producer 1.91/2.56 s. 20/20 per-trial closed-window checks matched; final **66,824 rows, 0 mismatched, 0 double-counted**, 0 late drops (`docs/results/phase6_chaos.json`). Found and fixed a lost-update bug from a sink connection shared by concurrent queries (D-019), and a recovery-measurement artifact (D-018). Diagnosed Docker VM freezes as macOS idle sleep and fixed them with caffeinate (D-017). Phase 5 rerun after the fix: 0 mismatched; negative control 12,675 detected.
 
-## Next
-1. Phase 7: ≥ 10 min live benchmarks per configuration (baseline, then tuning steps), each on a clean stack; final long run.
-2. Phase 8: README, RESULTS.md, resume bullets; CI is in place (lint/unit + live-recorded correctness).
+- **Phase 7 (2026-12-20):** live tuning runs (D-020). Shuffle partitions 4 → 2 (same p95, CPU 254.6% → 175.1%); a 1 s trigger is documented as the low-CPU option. Final 30 min live run: 346.2 events/s, p50 336.8 / p95 671.4 / p99 978.5 ms, 8,944 probes, 0 missing.
+- **Phase 8 (2026-12-20):** README (architecture, design choices, guarantees and limits, sample queries with real output), RESULTS.md (claim vs. measured), resume bullets checked against RESULTS.md by `make test`, CI green. `make up` from empty volumes: 17.1–18.7 s.
 
-## Known issues / open items
-- Live rate (~385–390 eps) is below 1K; per D-001 the claim will state the measured live rate.
-- Spark uses ~360% CPU at ~400 eps with trigger=0 (to be addressed by tuning).
+## Claim outcomes
+- C1 throughput: **not met as stated (1K+).** Restated as the measured live rate, 346.2 events/s (30 min).
+- C2 dedup/late: met (0 double-counted; negative control detects 12,675).
+- C3 exactly-once + recovery: met (worst 13.68 s; 20/20 trials oracle-exact).
+- C4 domains/langs, one command, p95 < 3 s: met (p95 671.4 ms).
+
+## Known limits
+See README "Guarantees and limits": single broker, local Spark, late data beyond the 2 min watermark is dropped and counted.

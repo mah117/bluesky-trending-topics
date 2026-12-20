@@ -27,8 +27,9 @@ logs:  ## Follow producer + spark logs
 psql:  ## Open psql on the trends database
 	$(COMPOSE) exec postgres psql -U trends -d trends
 
-test: lint typecheck  ## Lint, typecheck and run unit tests (no Docker needed)
+test: lint typecheck  ## Lint, typecheck, unit tests, resume-bullet number check (no Docker needed)
 	uv run pytest -q
+	uv run python scripts/check_bullets.py
 
 lint:
 	uv run ruff check .

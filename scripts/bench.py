@@ -199,7 +199,7 @@ def main() -> None:
             "median_10s": round(statistics.median(rates), 1),
             "min_10s": round(min(rates), 1),
             "max_10s": round(max(rates), 1),
-            "note": "Kafka end-offset deltas minus the 5/s probe rate",
+            "note": "Kafka end-offset deltas minus the probes produced in the window",
         },
         "latency_ms": {
             "probes_produced": len(produced),
