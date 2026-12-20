@@ -36,7 +36,7 @@ lint:
 	uv run ruff format --check .
 
 typecheck:
-	uv run mypy ingest streaming
+	uv run --all-extras mypy ingest streaming
 
 record:  ## Record live Jetstream traffic: make record SECONDS=600 OUT=data/recordings/x.jsonl.zst
 	uv run python -m ingest.recorder --seconds $(or $(SECONDS),600) --out $(or $(OUT),data/recordings/slice.jsonl.zst)
