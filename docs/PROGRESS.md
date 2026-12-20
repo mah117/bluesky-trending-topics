@@ -1,6 +1,6 @@
 # Progress
 
-## Current phase: 6 (chaos: recovery time and oracle match after every fault)
+## Current phase: 7 (live performance and latency benchmark)
 
 ## Done
 - **Phase 0 (2026-12-20):** Recon on macOS 27 arm64, 10 cores, 16 GB RAM; installed OrbStack (Docker 29.8.2, Compose v5.5.0, VM 10 CPU / 8 GB), OpenJDK 21 and uv-managed Python 3.12. Jetstream is live on all 4 public hosts: ~402 eps unfiltered, ~35 posts/s filtered, wall−time_us p99 ≈ 385 ms. Versions pinned (D-003) and smoke-tested end to end: Kafka 4.3.2 → Spark 4.3.0 → Postgres 17.12. SPEC.md written.
@@ -11,10 +11,12 @@
 
 - **Phase 5 (2026-12-20):** `make test-correctness`. An isolated stack and a pure-Python oracle replay a real 6-min slice (137,053 events) plus 2,300 injected duplicates, 400 late-within and 400 late-beyond events. **26,505 rows compared across 4 tables: 0 mismatched, 0 double-counted**; Spark late drops = 400 = oracle late drops. Negative control (dedup off): **12,675 double-counted rows detected**. Found and fixed: oversize frames crash-looped the producer (D-015); the Docker VM hung with two full stacks (VM raised to 10 GB, test stack slimmed; D-016). 79 unit tests.
 
+- **Phase 6 (2026-12-20):** `make chaos`. The unmodified producer reads a real recording served at 1× by a Jetstream-compatible replay server (D-018). 20 faults (5 each of kill -9 Spark, restart Kafka, restart Postgres, kill -9 producer), all recovered. Recovery median/worst: Spark 13.25/13.68 s, Kafka 5.44/6.44 s, Postgres 1.88/2.04 s, producer 1.91/2.56 s. 20/20 per-trial closed-window checks matched; final **66,824 rows, 0 mismatched, 0 double-counted**, 0 late drops (`docs/results/phase6_chaos.json`). Found and fixed a lost-update bug from a sink connection shared by concurrent queries (D-019), and a recovery-measurement artifact (D-018). Diagnosed Docker VM freezes as macOS idle sleep and fixed them with caffeinate (D-017). Phase 5 rerun after the fix: 0 mismatched; negative control 12,675 detected.
+
 ## Next
-1. Phase 6: chaos on an isolated stack fed by a Jetstream-compatible replay server (the real producer runs unchanged). ≥ 5 trials each of kill -9 Spark, restart Kafka, restart Postgres, kill -9 producer; recovery median/worst; oracle match after each trial.
-2. Phase 7: ≥ 10 min live benchmark of latency (probe p50/p95/p99) and throughput; tuning table (Spark currently uses ~360% CPU at ~400 eps with trigger=0).
+1. Phase 7: ≥ 10 min live benchmarks per configuration (baseline, then tuning steps), each on a clean stack; final long run.
+2. Phase 8: README, RESULTS.md, resume bullets; CI is in place (lint/unit + live-recorded correctness).
 
 ## Known issues / open items
-- The Grafana dashboard is not built yet (only the datasource is provisioned).
 - Live rate (~385–390 eps) is below 1K; per D-001 the claim will state the measured live rate.
+- Spark uses ~360% CPU at ~400 eps with trigger=0 (to be addressed by tuning).

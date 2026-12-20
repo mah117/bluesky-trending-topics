@@ -31,10 +31,11 @@ so producer, Spark and Postgres share a clock; no cross-machine skew is involved
 - **Negative control:** the same test with dedup disabled (`--negative-control`) must report double-counted rows > 0, which proves the check can fail.
 
 ## C3: Effectively-exactly-once and recovery < 30 s
-- **Faults (`make chaos`), ≥ 5 trials each:** `kill -9` of the Spark driver JVM, `docker restart kafka`, `docker restart postgres`, `kill -9` of the producer.
-- **Recovery time:** `t_recover − t_fault`, where `t_fault` is the wall time the fault command is issued and `t_recover` is the Postgres `updated_at` of the first probe row **created after t_fault** to appear. Reported per fault type: median and worst.
-- **Correctness after faults:** chaos runs on the replayed ground-truth slice; after each fault, once the input is fully consumed, the Postgres aggregates must equal the oracle (zero double-counted rows, no missing rows).
-- **Pass:** worst-case recovery < 30 s for every fault type, and an oracle match after every trial.
+- **Setup (`make chaos`):** isolated stack; the unmodified producer reads a real recording served at 1× real time by a Jetstream-compatible replay server (D-018), so the exact event set is known.
+- **Faults:** 5 trials each, round-robin, 45 s apart: `pkill -9` of the Spark driver, `docker compose restart kafka`, `docker compose restart postgres`, `pkill -9` of the producer (mid-batch).
+- **Recovery time:** `t_recover − t_fault`. `t_fault` is when the fault command is issued; `t_recover` is the Postgres `first_written_at` of the first probe **created after the fault command returned**. A probe created while a component was still shutting down could otherwise fake an instant recovery (D-018). Reported per fault type: median and worst.
+- **Correctness:** after every trial, all windows closed by the watermark must equal the oracle exactly. At the end, once the job has consumed the whole topic, every row in all 4 tables must.
+- **Pass:** worst-case recovery < 30 s for every fault type, 0 mismatched rows after every trial and at the end.
 
 ## C4: Sliding aggregates, one-command stack, p95 latency < 3 s
 - **Aggregates:** hashtags (tumbling 1 min and sliding 5 min/1 min), link domains (sliding 5 min/1 min), languages (sliding 5 min/1 min), each in its own upsert table; spot-checked against raw records.

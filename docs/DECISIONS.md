@@ -114,3 +114,30 @@ The ~2.5 min outage also tested D-012 for real: catch-up batches of 199,996 rows
 - **Paced phase 1 (20× real time):** production at full speed into 6 partitions creates partition skew (D-012) that would make Spark's legitimate drops depend on batch timing. At 20× with `linger.ms=5`, skew is about 0.1 s of event time, far below the margin. 20× is used **only for correctness**, never as a throughput claim (D-001).
 - **Two phases** make beyond-watermark drops deterministic: phase 2 is sent only after both queries have committed offsets equal to the topic end.
 - **Shared normalization:** the oracle reuses `streaming.parsing` (unit-tested separately). It independently re-implements dedup, lateness, window assignment and counting.
+
+## D-017 Host sleep, not memory, froze the Docker VM
+Twice, every `docker` call hung mid-test. The first time I attributed it to memory (two stacks in an 8 GB VM), raised the VM to 10 GB and slimmed the test stack. The second hang happened anyway, and the evidence pointed elsewhere:
+- OrbStack's VM log stopped with no OOM or panic.
+- The host had 55% free memory.
+- The OrbStack helper sat at 0% CPU.
+- `pmset -g log` showed `Entering DarkWake state due to 'Idle Sleep'` at the exact minute the log stopped.
+
+macOS suspends the VM in DarkWake while host-side test drivers keep running. Fix: the long-running make targets run under `caffeinate -dimsu` (no-op where caffeinate is absent), which holds the machine awake for that process only. Results from the run disrupted by sleep were discarded, not reported.
+
+## D-018 Chaos methodology and the recovery-time definition
+- **Source:** `ingest.replay_server`, a Jetstream-compatible websocket server that serves a real recording at 1× real time, rewrites `time_us` onto the wall clock, and honors `?cursor=` like Jetstream. The **unmodified producer** (cursor file, 5 s rewind, probes) reads from it, so killing it mid-batch exercises the real recovery path while the event set is known exactly.
+- **Faults (round-robin, 45 s apart, 5 trials each):** `pkill -9` of the Spark driver (the container exits and the restart policy restarts it), `docker compose restart kafka`, `docker compose restart postgres`, and `pkill -9` of the producer.
+- **Recovery time** = `first_written_at` of the first probe **created after the fault command returned**, minus the fault start. The first version counted probes created after fault *start*. A Kafka restart then "recovered" in 0.61 s, because a probe produced before the broker finished shutting down was written; that number was an artifact and was discarded. Counting from command completion includes the restart's own duration, which is the honest end-user view.
+- **Correctness:** after every trial, all windows the watermark has closed must equal the oracle. At the end, once the job has consumed the whole topic, every row must.
+
+## D-019 Lost updates from a shared sink connection (found by chaos)
+**Symptom:** the first full chaos run was correct through trial 5. After the second `postgres_restart` (trial 6), closed windows started to diverge from the oracle: 1,370 → 3,804 mismatched rows, all *under*-counted. A producer kill in that run also took 60.25 s to recover.
+
+**Root cause:** both streaming queries shared one `PostgresSink`, i.e. one psycopg connection, and Spark runs their `foreachBatch` functions concurrently. When the two batches overlapped, psycopg turned the second `transaction()` into a SAVEPOINT inside the first. That batch's "commit" only released the savepoint, so Spark committed its offsets. When the Postgres restart then killed the outer transaction, the inner batch's rows were rolled back. That is a lost update behind a committed offset, which breaks D-011. The `OutOfOrderTransactionNesting` error raised on the next overlap crashed both queries. The 60 s producer recovery was the Spark side restarting from that crash, not the producer: it reconnected with its cursor ~4 s after the kill.
+
+**Fix:**
+- One sink, and therefore one connection, per query.
+- Each sink serializes its writes with a lock.
+- `_connection()` refuses to start a batch unless the connection is IDLE (outside any transaction), so a misuse fails loudly instead of nesting silently.
+
+All earlier results (Phase 5 correctness, live runs) used the same code. Phase 5 passed because its paced replay never overlapped a Postgres failure with concurrent batches, and the bug needs a connection failure during an overlap to lose data. Correctness was re-verified after the fix (Phase 6 rerun; Phase 5 rerun before release).

@@ -1,0 +1,272 @@
+{
+  "date_utc": "2026-12-20T03:05:45+00:00",
+  "replay": {
+    "minutes": 17.5,
+    "events": 408677,
+    "speed": 1.0
+  },
+  "recovery_by_fault": {
+    "spark_kill9": {
+      "trials": 5,
+      "recovered": 5,
+      "median_s": 13.25,
+      "worst_s": 13.68,
+      "all_s": [
+        11.59,
+        13.51,
+        13.68,
+        13.04,
+        13.25
+      ]
+    },
+    "kafka_restart": {
+      "trials": 5,
+      "recovered": 5,
+      "median_s": 5.44,
+      "worst_s": 6.44,
+      "all_s": [
+        5.24,
+        6.44,
+        5.44,
+        5.13,
+        5.48
+      ]
+    },
+    "postgres_restart": {
+      "trials": 5,
+      "recovered": 5,
+      "median_s": 1.88,
+      "worst_s": 2.04,
+      "all_s": [
+        1.95,
+        2.04,
+        1.45,
+        1.88,
+        1.78
+      ]
+    },
+    "producer_kill9": {
+      "trials": 5,
+      "recovered": 5,
+      "median_s": 1.91,
+      "worst_s": 2.56,
+      "all_s": [
+        2.01,
+        1.62,
+        1.79,
+        2.56,
+        1.91
+      ]
+    }
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "fault": "spark_kill9",
+      "fault_cmd_s": 0.32,
+      "recovery_s": 11.59,
+      "closed_windows_until": "2026-12-20 02:47:05.412000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 1,
+      "fault": "kafka_restart",
+      "fault_cmd_s": 1.38,
+      "recovery_s": 5.24,
+      "closed_windows_until": "2026-12-20 02:47:51.044000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 2,
+      "fault": "postgres_restart",
+      "fault_cmd_s": 0.94,
+      "recovery_s": 1.95,
+      "closed_windows_until": "2026-12-20 02:48:36.266000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 3,
+      "fault": "producer_kill9",
+      "fault_cmd_s": 0.29,
+      "recovery_s": 2.01,
+      "closed_windows_until": "2026-12-20 02:49:20.244000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 4,
+      "fault": "spark_kill9",
+      "fault_cmd_s": 0.29,
+      "recovery_s": 13.51,
+      "closed_windows_until": "2026-12-20 02:50:05.779000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 5,
+      "fault": "kafka_restart",
+      "fault_cmd_s": 1.4,
+      "recovery_s": 6.44,
+      "closed_windows_until": "2026-12-20 02:50:51.344000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 6,
+      "fault": "postgres_restart",
+      "fault_cmd_s": 0.82,
+      "recovery_s": 2.04,
+      "closed_windows_until": "2026-12-20 02:51:36.648000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 7,
+      "fault": "producer_kill9",
+      "fault_cmd_s": 0.29,
+      "recovery_s": 1.62,
+      "closed_windows_until": "2026-12-20 02:52:21.244000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 8,
+      "fault": "spark_kill9",
+      "fault_cmd_s": 0.36,
+      "recovery_s": 13.68,
+      "closed_windows_until": "2026-12-20 02:53:06.743000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 9,
+      "fault": "kafka_restart",
+      "fault_cmd_s": 1.76,
+      "recovery_s": 5.44,
+      "closed_windows_until": "2026-12-20 02:53:51.552000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 10,
+      "fault": "postgres_restart",
+      "fault_cmd_s": 0.75,
+      "recovery_s": 1.45,
+      "closed_windows_until": "2026-12-20 02:54:37.676000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 11,
+      "fault": "producer_kill9",
+      "fault_cmd_s": 0.34,
+      "recovery_s": 1.79,
+      "closed_windows_until": "2026-12-20 02:55:22.443000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 12,
+      "fault": "spark_kill9",
+      "fault_cmd_s": 0.36,
+      "recovery_s": 13.04,
+      "closed_windows_until": "2026-12-20 02:56:07.765000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 13,
+      "fault": "kafka_restart",
+      "fault_cmd_s": 1.5,
+      "recovery_s": 5.13,
+      "closed_windows_until": "2026-12-20 02:56:52.556000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 14,
+      "fault": "postgres_restart",
+      "fault_cmd_s": 0.78,
+      "recovery_s": 1.88,
+      "closed_windows_until": "2026-12-20 02:57:36.012000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 15,
+      "fault": "producer_kill9",
+      "fault_cmd_s": 0.28,
+      "recovery_s": 2.56,
+      "closed_windows_until": "2026-12-20 02:58:23.050000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 16,
+      "fault": "spark_kill9",
+      "fault_cmd_s": 0.45,
+      "recovery_s": 13.25,
+      "closed_windows_until": "2026-12-20 02:59:03.944000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 17,
+      "fault": "kafka_restart",
+      "fault_cmd_s": 1.99,
+      "recovery_s": 5.48,
+      "closed_windows_until": "2026-12-20 02:59:55.352000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 18,
+      "fault": "postgres_restart",
+      "fault_cmd_s": 0.75,
+      "recovery_s": 1.78,
+      "closed_windows_until": "2026-12-20 03:00:40.543000+00:00",
+      "closed_window_mismatches": 0
+    },
+    {
+      "trial": 19,
+      "fault": "producer_kill9",
+      "fault_cmd_s": 0.38,
+      "recovery_s": 1.91,
+      "closed_windows_until": "2026-12-20 03:01:21.542000+00:00",
+      "closed_window_mismatches": 0
+    }
+  ],
+  "final_comparison": {
+    "hashtag_counts_1m": {
+      "oracle_rows": 10231,
+      "postgres_rows": 10231,
+      "oracle_total_count": 12829,
+      "postgres_total_count": 12829,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0
+    },
+    "hashtag_counts_5m": {
+      "oracle_rows": 42168,
+      "postgres_rows": 42168,
+      "oracle_total_count": 64145,
+      "postgres_total_count": 64145,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0
+    },
+    "domain_counts_5m": {
+      "oracle_rows": 13709,
+      "postgres_rows": 13709,
+      "oracle_total_count": 39135,
+      "postgres_total_count": 39135,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0
+    },
+    "lang_counts_5m": {
+      "oracle_rows": 716,
+      "postgres_rows": 716,
+      "oracle_total_count": 189680,
+      "postgres_total_count": 189680,
+      "double_counted_rows": 0,
+      "undercounted_rows": 0,
+      "missing_rows": 0,
+      "extra_rows": 0
+    }
+  },
+  "final_mismatched_rows": 0,
+  "final_double_counted_rows": 0,
+  "spark_late_rows_dropped": {
+    "sliding_5m": 0,
+    "hashtags_1m": 0
+  }
+}
